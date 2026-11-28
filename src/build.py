@@ -417,6 +417,9 @@ def home():
 <div class="mini"><p class="meta" style="font-weight:700;color:var(--text);margin-bottom:6px">Resolutions per year, {FULL_YEARS[0]} to {LAST_FULL}</p><svg viewBox="0 0 560 240" role="img" aria-label="Resolutions per year, {FULL_YEARS[0]} to {LAST_FULL}: {Y[peak_y]['n']} in {peak_y}, {Y[LAST_FULL]['n']} in {LAST_FULL}">{mini}</svg><div class="lbl"><span>{FULL_YEARS[0]}</span><b>{Y[peak_y]['n']} in {peak_y}</b><b>{Y[LAST_FULL]['n']} in {LAST_FULL}</b></div></div></section>
 {stats}
 {blocks}
+<h2>Reform: four ideas from the record</h2><p>Member states have argued over Council reform for decades. The votes and vetoes point to four concrete proposals, put forward to open debate.</p>
+{qbox([('A veto should need two permanent members', '/reform/#idea-1'), ('No vote on a conflict you are part of', '/reform/#idea-2'), ('A veto against 13 or 14 votes goes to the General Assembly for action', '/reform/#idea-3'), ('Permanent seats for Africa', '/reform/#idea-4')], 'The proposals')}
+<p><a class="btn" href="/reform/">Read the four ideas</a></p>
 <h2>At a glance</h2>{fig(timeline(), CAP_VOTES)}<p>{glance}</p>
 <h2>The eight eras</h2><p>The periods follow political breaks, not decades. Each break shows in the data: a jump in output, a change in unanimity, a new veto caster or new words.</p>{era_table()}
 {basics}
@@ -613,6 +616,110 @@ def resolution_pages():
     write('/resolutions/', page('/resolutions/', 'All UN Security Council resolutions since 1946', f'Browse all {fmt(len(R))} UN Security Council resolutions from 1946 to 2026 by year, each with its full text, how the members voted and the resolutions it cites.',
                                 f'<h1>All resolutions</h1><p class="lede">{fmt(len(R))} resolutions, from resolution 1 on 25 January 1946 to resolution {len(R)} in {years[-1]}. Pick a year, or <a href="/search/">search the full text</a>.</p>{qbox(TOOL_CAN['/resolutions/'], 'What you can do')}<div class="yearnav">{yl}</div>'))
 
+# ------------- REFORM IDEAS (draft) -------------
+CONFLICT_CASES = [  # vetoed drafts on a situation the vetoing member was directly involved in (hand-checked)
+    ('1956-10-30', 'United Kingdom', 'Suez: the British and French attack on Egypt'),
+    ('1956-11-04', 'Russia', 'Hungary: the Soviet intervention'),
+    ('1968-08-22', 'Russia', 'Czechoslovakia: the Warsaw Pact invasion'),
+    ('1976-02-06', 'France', 'Comoros: French presence in Mayotte'),
+    ('1982-04-02', 'United States', 'Nicaragua: US support for the Contras'),
+    ('1982-06-04', 'United Kingdom', 'Falklands (Malvinas) war'),
+    ('1983-10-27', 'United States', 'Grenada: the US invasion'),
+    ('1984-04-04', 'United States', 'Nicaragua: mining of harbours'),
+    ('1985-05-10', 'United States', 'Nicaragua: US trade embargo and support for the Contras'),
+    ('1986-04-21', 'United States', 'Libya: US air strikes'),
+    ('1986-07-31', 'United States', 'Nicaragua: compliance with the World Court judgment'),
+    ('1986-10-28', 'United States', 'Nicaragua: compliance with the World Court judgment'),
+    ('1989-12-23', 'United States', 'Panama: the US invasion'),
+    ('1990-01-17', 'United States', 'Nicaragua: US troops at the ambassador\'s residence in Panama'),
+    ('2009-06-15', 'Russia', 'Georgia: extension of the UN observer mission after the 2008 war'),
+    ('2014-03-15', 'Russia', 'Ukraine: the Crimea referendum'),
+    ('2015-07-29', 'Russia', 'Ukraine: a tribunal for the downing of flight MH17'),
+    ('2022-02-25', 'Russia', 'Ukraine: the full-scale invasion'),
+    ('2022-09-30', 'Russia', 'Ukraine: annexation of four regions'),
+    ('2025-02-24', 'Russia', 'Ukraine: amendments on the war'),
+]
+
+def reform_page():
+    n = lambda x: int(x) if str(x).isdigit() else -1
+    v = [d for d in DRAFTS if d['outcome'] == 'vetoed']
+    lone = [d for d in v if len(d['vetoed_by']) == 1]
+    lone9 = [d for d in lone if n(d['yes']) >= 9]
+    s11 = [d for d in v if d['year'] >= 2011]
+    s11_lone = [d for d in s11 if len(d['vetoed_by']) == 1]
+    by_lone = collections.Counter(d['vetoed_by'][0] for d in lone)
+    s11_who = collections.Counter('/'.join(d['vetoed_by']) for d in s11)
+    china_with_russia = sum(1 for d in s11 if 'China' in d['vetoed_by'] and len(d['vetoed_by']) > 1)
+    big = [d for d in v if n(d['yes']) >= 13]
+    big14 = [d for d in v if n(d['yes']) == 14]
+    big_s11 = [d for d in big if d['year'] >= 2011]
+    us_me = sum(1 for d in big if d['vetoed_by'] == ['United States'] and re.search('palestin|middle east|occupied arab|israel|jerusalem|gaza|lebanon|syria', d['title'].lower()))
+    big_who = collections.Counter(' and '.join(x.replace(' (USSR until 1991)', '') for x in d['vetoed_by']) for d in big)
+    eras_rows = []
+    for i, er in enumerate(ERAS):
+        ds = [d for d in v if er['a'] <= d['year'] <= er['b']]
+        eras_rows.append((ERA_LABELS[i], {'Alone': sum(1 for d in ds if len(d['vetoed_by']) == 1), 'Together': sum(1 for d in ds if len(d['vetoed_by']) > 1)}))
+    lone_chart = stacked_chart(eras_rows, ['Alone', 'Together'], 'Most vetoes are cast by one permanent member alone', 'Share of vetoed drafts in each era, by how many permanent members voted no')
+    # conflict of interest table
+    rows, cases = '', 0
+    for date, who, what in CONFLICT_CASES:
+        ds = [d for d in v if d['date'] == date and any(who in x for x in d['vetoed_by'])]
+        for d in ds:
+            cases += 1
+            sym = ' '.join(d['symbol'].split())
+            rows += f'<tr><td>{date}</td><td>{e(what)}</td><td>{e(", ".join(x.replace(" (USSR until 1991)", "") for x in d["vetoed_by"]))}</td><td class="num">{d["yes"]}</td><td><a href="https://docs.un.org/{e(sym)}">{e(sym)}</a></td></tr>'
+    rhod = sum(1 for d in v if 'rhodesia' in d['title'].lower() and any('United Kingdom' in x for x in d['vetoed_by']))
+    # Africa
+    afr = [(ERA_LABELS[i], s[i]['reg'].get('Africa', 0)) for i in range(8)]
+    afr_chart = bars_chart(afr, 'Africa: about half of the Council\'s work, no permanent seat', 'Share of resolutions about situations in Africa, by era', accent_keys=(ERA_LABELS[6], ERA_LABELS[7]), unit='%')
+    since01 = [r for r in R if r['year'] >= 2001]
+    afr01 = round(100 * sum(r['region'] == 'Africa' for r in since01) / len(since01))
+    cc = collections.Counter(c for r in R for c in r['countries']).most_common(12)
+    AFR = {'Sudan', 'Congo', 'Somalia', 'Rwanda', 'South Africa', 'Liberia', 'Sierra Leone', 'Angola', 'Côte d\'Ivoire', 'Burundi', 'Central African Republic', 'Mali', 'Libya', 'South Sudan', 'Ethiopia', 'Eritrea', 'Western Sahara', 'Democratic Republic of the Congo', 'Guinea-Bissau', 'Mozambique', 'Namibia', 'Chad'}
+    afr_top = [c for c, _ in cc if c in AFR]
+
+    body = f"""<p class="kicker">Debate</p><h1>Four ideas for Security Council reform, from the record</h1>
+<p class="lede">Member states have negotiated Security Council reform since 2009 without agreeing on a text. These four proposals come from the votes and vetoes on this site. They are meant to open debate, and each is backed by the numbers below.</p>
+<div class="note"><b>Why these ideas are hard.</b> Any change to the UN Charter must be ratified by two thirds of member states, including all five permanent members (Article 108). Each idea here would take power from at least one of them, so none is likely to be adopted soon. We put them forward anyway: the record makes a case for them, and a debate needs concrete options to argue about.</div>
+{qbox([('A veto should need two permanent members', 'idea-1'), ('No vote on a conflict you are part of', 'idea-2'), ('A veto against 13 or 14 votes goes to the General Assembly for action', 'idea-3'), ('Permanent seats for Africa', 'idea-4')], 'The four ideas')}
+
+<h2>Where the debate stands</h2>
+<p>Reform has been negotiated in the General Assembly\'s <a href="https://www.un.org/en/ga/screform/">intergovernmental negotiations</a> since 2009. The main positions:</p>
+<ul>
+<li><b>The G4</b> (Brazil, Germany, India and Japan) want new permanent and elected seats.</li>
+<li><b>The African Union</b> tabled its African Model in 2026: at least two permanent seats for Africa, with the veto for as long as it exists, and five elected seats.</li>
+<li><b>Uniting for Consensus</b> (Italy, Pakistan and others) want more elected seats only, and better working methods.</li>
+<li><b>Limits on the veto</b> without changing the Charter: France and Mexico ask the five to refrain from the veto in mass atrocities, and the ACT group\'s code of conduct asks the same of all members. Since 2022 the General Assembly <a href="https://docs.un.org/A/RES/76/262">debates every veto</a> (resolution 76/262).</li>
+<li><b>The Pact for the Future</b> (2024) commits states to an enlarged Council and to <a href="https://www.un.org/en/summit-of-the-future/pact-for-the-future">fully implementing Article 27(3)</a>, under which a party to a dispute abstains.</li>
+</ul>
+
+<h2 id="idea-1">1. A veto should need two permanent members</h2>
+<p><b>The idea.</b> A draft with nine votes in favour is adopted unless at least two permanent members vote against it. One great power alone could no longer stop the Council. Two together still could.</p>
+<p><b>What the record shows.</b> {len(lone)} of the {len(v)} vetoed drafts since 1946 were blocked by one permanent member alone, and {len(lone9)} of those had the nine votes needed to pass. Since 2011, {len(s11_lone)} of {len(s11)} vetoes were cast alone: Russia {s11_who.get('Russia (USSR until 1991)', 0)} times and the United States {s11_who.get('United States', 0)} times. China\'s {china_with_russia} vetoes in that period were all cast together with Russia, so they would still block a draft.</p>
+{fig(lone_chart, CAP_VOTES)}
+<p><b>Who would lose influence.</b> Every permanent member, most of all the two that veto alone most often: Russia (the USSR until 1991) with {by_lone.get('Russia (USSR until 1991)', 0)} lone vetoes and the United States with {by_lone.get('United States', 0)}. It would also change the stakes of enlargement: if a veto needs two permanent members, giving the veto to new permanent members, as the African Model asks, matters less to the others.</p>
+
+<h2 id="idea-2">2. No vote on a conflict you are part of</h2>
+<p><b>The idea.</b> A Council member whose own forces or territory are directly involved in a situation does not vote on it, and so cannot veto it. Article 27(3) already says a party to a dispute abstains, but only on peaceful settlement under Chapter VI, and no procedure decides who is a party. A simple fix: the Council decides party status by a procedural vote, which under Article 27(2) needs nine votes and cannot be vetoed.</p>
+<p><b>What the record shows.</b> At least {cases} vetoed drafts concerned a situation in which the vetoing member was directly involved. The list below is our own judgement; we left out the {rhod} British vetoes on Southern Rhodesia, which Britain governed, and other borderline cases.</p>
+<div class="tw" tabindex="0" role="region" aria-label="Vetoes cast on a situation the vetoing member was involved in"><table><thead><tr><th>Date</th><th>Situation</th><th>Vetoed by</th><th class="num">Votes in favour</th><th>Draft</th></tr></thead><tbody>{rows}</tbody></table></div>
+<p><b>Who would lose influence.</b> All four permanent members that appear in the list, today mostly Russia over Ukraine. It is also the idea with the strongest legal footing: the principle is already in the Charter.</p>
+
+<h2 id="idea-3">3. A veto against 13 or 14 votes goes to the General Assembly for action</h2>
+<p><b>The idea.</b> When a draft is vetoed even though 13 or 14 of the 15 members voted for it, the question goes automatically to an emergency special session of the General Assembly. The Assembly can then recommend measures under the <a href="https://docs.un.org/A/RES/377(V)">Uniting for Peace</a> procedure of 1950, instead of only debating, as the 2022 veto initiative provides. Its recommendations are not binding, but they carry the weight of the whole membership.</p>
+<p><b>What the record shows.</b> {len(big)} vetoed drafts had 13 or more votes in favour, and {len(big14)} had 14: the vetoing member stood alone against everyone else. {len(big_s11)} of them came after 2011.</p>
+<p><b>Who would lose influence.</b> This idea bites the United States hardest: it cast {big_who.get('United States', 0)} of the {len(big)} vetoes against 13 or more votes, {us_me} of them on the Middle East, mostly about Israel and Palestine. Russia cast {big_who.get('Russia', 0)}, Russia and China together {big_who.get('Russia and China', 0) + big_who.get('China and Russia', 0)}, and China alone {big_who.get('China', 0)}.</p>
+
+<h2 id="idea-4">4. Permanent seats for Africa</h2>
+<p><b>The idea.</b> Africa should hold permanent seats, chosen by the African Union, as the Ezulwini Consensus and the 2026 African Model ask.</p>
+<p><b>What the record shows.</b> Since 2001, {afr01}% of all resolutions have been about situations in Africa. {len(afr_top)} of the 12 countries most often the subject of a resolution are African ({", ".join(afr_top)}). Yet Africa holds 3 of the 15 seats, all elected for two years, and none of the permanent ones.</p>
+{fig(afr_chart, 'Source: resolution titles, classified by the region of the situation they concern.')}
+<p><b>Who would lose influence.</b> The current permanent members would share their status, and the veto question remains open. Combined with idea 1, it becomes easier: new permanent members could hold a veto that only counts together with another.</p>
+
+<h2>How we counted</h2>
+<p>Vetoes and vote counts come from the <a href="https://github.com/AtelierCartographie/bd-unsc">UNSC votes since 1946 database</a> (Sciences Po Atelier de cartographie and GRAM), 1946 to 2025. A veto counts as cast alone when one permanent member is the only one to vote no. The list of vetoes on a member\'s own conflict is our judgement from the draft titles and the history, and others could draw the line differently. Regions come from resolution titles. <a href="/votes/drafts/">See every vetoed and failed draft</a>.</p>"""
+    write('/reform/', page('/reform/', 'Four ideas for UN Security Council reform, from the record', f'A veto needing two permanent members, no vote on your own conflict, vetoes against 13 or 14 votes sent to the General Assembly, and African permanent seats.', body, pagefind=True, filters={'type': 'Analysis'}, crumbs=[('/', 'Home'), (None, 'Reform ideas')]))
+
 # ------------- SEARCH, LAB, ABOUT -------------
 def misc_pages():
     global LATEST
@@ -683,7 +790,7 @@ def misc_pages():
     write('/about/', page('/about/', 'About Security Council Record: who made it, why and how', 'Who made Security Council Record, the questions behind it, how it was built with Claude, its sources and how to reuse it.', about))
     open(os.path.join(DIST, '404.html'), 'w').write(page('/404', 'Page not found', 'Page not found.', '<h1>Page not found</h1><p>Try the <a href="/search/">search</a> or the <a href="/resolutions/">list of resolutions</a>.</p>', index=False))
 
-home(); eras_pages(); theme_pages(); votes_pages(); resolution_pages(); misc_pages()
+home(); eras_pages(); theme_pages(); votes_pages(); resolution_pages(); misc_pages(); reform_page()
 
 # sitemap, robots
 sm = ''.join(f'<url><loc>{SITE}{p}</loc></url>' for p in pages)

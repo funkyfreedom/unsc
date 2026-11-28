@@ -153,7 +153,7 @@ body{overflow-x:clip}
 
 LOGO = f'''<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="5" fill="{BLUE}"/><rect x="6" y="15" width="3.6" height="7" fill="#fff"/><rect x="12.2" y="10" width="3.6" height="12" fill="#fff"/><rect x="18.4" y="6" width="3.6" height="16" fill="#fff"/><rect x="4.6" y="22" width="18.8" height="1.6" fill="{RED}"/></svg>'''
 
-NAV = [('/eras/', 'Eras'), ('/themes/', 'Themes'), ('/votes/', 'Members and votes'), ('/resolutions/', 'Resolutions'), ('/language/', 'Language lab'), ('/search/', 'Search'), ('/about/', 'About')]
+NAV = [('/eras/', 'Eras'), ('/themes/', 'Themes'), ('/votes/', 'Members and votes'), ('/resolutions/', 'Resolutions'), ('/language/', 'Language lab'), ('/search/', 'Search'), ('/reform/', 'Reform'), ('/about/', 'About')]
 
 import hashlib as _h, os as _os
 def _asset_version():
