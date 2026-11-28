@@ -18,10 +18,11 @@ if (h1 && !h1.closest('a') && location.pathname !== '/') {
   b.type = 'button'; b.className = 'copylink'; b.textContent = 'Copy link';
   b.setAttribute('aria-label', 'Copy the link to this page');
   b.addEventListener('click', () => copy(base()));
-  h1.insertAdjacentElement('afterend', b);
+  const crumbs = document.querySelector('main .crumbs');
+  if (crumbs) { crumbs.classList.add('hascopy'); crumbs.append(b); } else h1.insertAdjacentElement('afterend', b);
 }
 
-document.querySelectorAll('main h2[id], main h3[id], main .text p[id]').forEach((el) => {
+if (location.pathname !== '/') document.querySelectorAll('main h2[id], main h3[id], main .text p[id]').forEach((el) => {
   if (el.closest('a, summary, button')) return;
   const a = document.createElement('a');
   a.className = 'anchor'; a.href = '#' + el.id; a.textContent = el.tagName === 'P' ? '¶' : '#';

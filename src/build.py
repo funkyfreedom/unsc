@@ -34,6 +34,14 @@ def write(path, html_):
     a, z = html_.find('<main'), html_.find('</main>')
     if a >= 0 and z > a:
         html_ = html_[:a] + re.sub(r'<(h[23])((?:\s[^>]*)?)>(.*?)</\1>', hid, html_[a:z], flags=re.S) + html_[z:]
+    # question boxes may point to the start of an id: complete it to the full id
+    ids = re.findall(r' id="([^"]+)"', html_)
+    def fullid(m):
+        h = m.group(1)
+        if h in ids: return m.group(0)
+        hit = next((i for i in ids if i.startswith(h)), h)
+        return f'href="#{hit}"'
+    html_ = re.sub(r'<div class="qbox">.*?</div>', lambda m: re.sub(r'href="#([^"]+)"', fullid, m.group(0)), html_, flags=re.S)
     fp = os.path.join(DIST, path.lstrip('/'), 'index.html') if path.endswith('/') else os.path.join(DIST, path.lstrip('/'))
     os.makedirs(os.path.dirname(fp), exist_ok=True)
     open(fp, 'w').write(html_)
@@ -223,7 +231,8 @@ def fig(svg, cap):
     m = re.search(r'</title><text[^>]*>(.*?)</text><text[^>]*>(.*?)</text>', svg)
     t, sub = (m.group(1), m.group(2)) if m else ('', '')
     head = f'<p class="ctitle">{t}</p><p class="csub">{sub}</p>' if m else ''
-    return f'<figure>{head}<div class="cscroll" tabindex="0" role="region" aria-label="Chart: {t or "chart"}">{bare(svg) if m else svg}</div><figcaption>{cap}</figcaption></figure>'
+    fid = ('chart-' + re.sub(r'[^a-z0-9]+', '-', re.sub(r'&[a-z#0-9]+;', '', t.lower())).strip('-'))[:50].strip('-') if m else ''
+    return f'<figure{f" id=\"{fid}\"" if fid else ""}>{head}<div class="cscroll" tabindex="0" role="region" aria-label="Chart: {t or "chart"}">{bare(svg) if m else svg}</div><figcaption>{cap}</figcaption></figure>'
 
 CAP_VOTES = f'Source: UNSC votes since 1946 database, Sciences Po Atelier de cartographie and GRAM (CC BY 4.0), 1946 to {LAST_FULL}.'
 CAP_TEXT = f'Source: full text of all {fmt(len(R))} resolutions (CR-UNSC corpus and UN machine-readable resolutions). Term counts are pattern matches, checked by hand on samples.'
@@ -244,6 +253,27 @@ THEME_PAGES = [
     ('where-the-council-looks', 'Africa took over the agenda',
      f'Africa went from {s[0]["reg"].get("Africa",0)}% of resolutions in the founding era to {s[6]["reg"].get("Africa",0)}% in 2011 to 2021.'),
 ]
+
+THEME_QUESTIONS = {
+    'from-advising-to-ordering': [('How often does the Council now "decide" rather than "call upon"?', 'chart-the-council-moved'), ('When did "Acting under Chapter VII" become standard wording?', 'chart-chapter-vii-became'), ('Which resolution used it first?', 'chart-chapter-vii-became')],
+    'language-of-threat': [('What do "threat to the peace", "breach of the peace" and "aggression" mean?', 'chart-aggression-faded'), ('Which four wars did the Council call a breach of the peace?', 'breach-of-the-peace-open-invasions-only'), ("Has it ever called Russia's war in Ukraine an act of aggression?", 'aggression-a-cold-war-word')],
+    'the-veto': [('What is veto power, and who holds it?', 'what-is-veto-power'), ('Who vetoed most in each era?', 'chart-the-veto-moved'), ('Which drafts did Russia and China veto together?', 'joint-russia-and-china-vetoes')],
+    'unity-and-division': [('How often are resolutions adopted unanimously, year by year?', 'chart-unanimity-rose'), ('How often do the US and Russia vote the same way?', 'chart-on-contested-votes'), ('Which permanent members abstain most?', 'abstention-is-the-new-protest')],
+    'wars-inside-states': [('When did civilians, women and children enter the texts?', 'chart-civilians-women'), ('How often do resolutions mention sexual violence?', 'chart-civilians-women'), ('Why are resolutions now about eight times longer?', 'chart-resolutions-grew')],
+    'where-the-council-looks': [('Which regions has the Council focused on, era by era?', 'chart-africa-went'), ('Which 20 countries are most often the subject of a resolution?', 'chart-the-20-countries'), ('Why has Europe almost left the adopted texts?', 'chart-the-20-countries')],
+}
+TOOL_CAN = {}  # filled in tools_html(), reused on each tool's own page
+
+def arrows(items, label):
+    """A labelled list with red arrows. items: text, or (text, anchor or URL) to make it a link."""
+    lis = ''
+    for x in items:
+        t, h = (x, None) if isinstance(x, str) else x
+        lis += f'<li><a href="{h if h.startswith(("/", "#")) else "#" + h}">{e(t)}</a></li>' if h else f'<li>{e(t)}</li>'
+    return f'<p class="qlabel">{label}</p><ul class="arrows">{lis}</ul>'
+
+def qbox(items, label):
+    return f'<div class="qbox">{arrows(items, label)}</div>'
 
 def theme_body(slug):
     if slug == 'from-advising-to-ordering':
@@ -341,14 +371,20 @@ def tools_html():
     r = BYN[242]
     rp = f'''<div class="mock rp" role="img" aria-label="Preview of a resolution page: resolution 242 (1967)"><span class="rk">S/RES/242 (1967) · 1967-11-22</span><span class="rh">UN Security Council Resolution 242 (1967)</span><span class="rl">{e(r["topic"])}</span><span class="rb"><span class="badge grey">Unanimous</span> Yes 15 · No 0 · Abstained 0</span><span class="rc">Cited by {len(r["cited_by"])} later resolutions</span><span class="rt">Emphasizing the inadmissibility of the acquisition of territory by war and the need to work for a just and lasting peace in which every State in the area can live in security…</span></div>'''
     rows = [
-        ('/search/', 'Super search', 'Search every word of every resolution', f'Full text of all {fmt(len(R))} resolutions, with filters for era, region, theme, Charter wording (Chapter VII, threat to the peace, aggression), vote and country. Put a phrase in quotes for an exact match.', search_ill),
-        ('/language/', 'Language lab', 'See how the Council\'s words changed', 'Type any word or phrase and see the share of resolutions using it, year by year since 1946. Try aggression, sovereignty, climate change or sexual violence, and watch new vocabulary arrive and old vocabulary fade.', lab_ill),
-        ('/votes/', 'Members and votes', 'Find patterns in who votes with whom', f'The record of all {len(COUNTRIES)} countries that have sat on the Council: abstentions, no votes and vetoes, resolution by resolution. Compare how often members vote alike, and see where they diverge: the US and Russia agreed on {AGREE["US and Russia"][3]}% of contested votes around 1990, {AGREE["US and Russia"][7]}% today.', heat),
-        ('/resolutions/', 'All resolutions', 'Read any resolution in full', 'Every resolution from 1946 has its own page: the full text, how each member voted, its Charter wording, its themes, the resolutions it cites and the later ones that cite it, with a link to the official document.', rp),
+        ('/search/', 'Super search', 'Search every word of every resolution', f'The full text of all {fmt(len(R))} resolutions, with filters.',
+         [f'Find every Chapter VII resolution on Rwanda from 1994 to 2000 ({nrw} of them)', 'Filter by era, region, theme, Charter wording, vote and country', 'Search an exact phrase in quotes, like "all necessary means"'], search_ill),
+        ('/language/', 'Language lab', 'See how the Council\'s words changed', 'Type any word or phrase and get its share of resolutions, year by year since 1946.',
+         ['Chart any term, from sovereignty to climate change', 'Spot when new vocabulary arrived, like sexual violence', 'Watch Cold War words like aggression fade'], lab_ill),
+        ('/votes/', 'Members and votes', 'Find patterns in who votes with whom', f'The voting record of all {len(COUNTRIES)} countries that have sat on the Council.',
+         ['Look up how any member voted, resolution by resolution', f'Compare how often the permanent members vote alike: the US and Russia agreed on {AGREE["US and Russia"][7]}% of contested votes since 2022', f'Browse all {len(DRAFTS)} vetoed and failed drafts'], heat),
+        ('/resolutions/', 'All resolutions', 'Read any resolution in full', 'Every resolution since 1946 has its own page, with a link to the official document.',
+         ['Read the full text, paragraph by paragraph', 'See how each member voted and which Charter terms it uses', 'Follow the resolutions it cites and the later ones that cite it'], rp),
     ]
+    for href, name, head, txt, can, ill in rows:
+        TOOL_CAN[href] = can
     out = '<h2>Tools to analyse the resolutions</h2><div class="tools">'
-    for i, (href, name, head, txt, ill) in enumerate(rows):
-        out += f'<div class="tool{" rev" if i % 2 else ""}"><div class="ttext"><span class="tag">{name}</span><h3>{head}</h3><p>{e(txt)}</p><a class="btn" href="{href}">Open {name.lower() if name != "Super search" else "Super search"}</a></div><div class="till">{ill}</div></div>'
+    for i, (href, name, head, txt, can, ill) in enumerate(rows):
+        out += f'<div class="tool{" rev" if i % 2 else ""}"><div class="ttext"><span class="tag">{name}</span><h3>{head}</h3><p>{e(txt)}</p>{arrows(can, "What you can do")}<a class="btn" href="{href}">Open {name.lower() if name != "Super search" else "Super search"}</a></div><div class="till">{ill}</div></div>'
     return out + '</div>'
 
 # ------------- HOME -------------
@@ -360,7 +396,7 @@ def home():
     mini = ''.join(f'<rect x="{i*bw+0.6:.1f}" y="{240-Y[y]["n"]/maxn*240:.1f}" width="{bw-1.2:.1f}" height="{Y[y]["n"]/maxn*240:.1f}" fill="{BLUE if y in (peak_y, LAST_FULL) else GREY}"><title>{y}: {Y[y]["n"]} resolutions</title></rect>' for i, y in enumerate(FULL_YEARS))
     charts = [binding_chart(), lang_chart(), veto_chart(), agree_chart(), inside_chart(), region_chart()]
     blocks = '<h2>What stands out</h2><div class="blocks">' + ''.join(
-        f'<a class="block" href="/themes/{sl}/"><div class="btext"><span class="no{" o" if i == 1 else ""}">{i+1:02d}</span><b>{e(t)}</b><p>{e(x)}</p><span class="more">Read the full analysis</span></div><div class="bchart" role="img" aria-label="Chart: {e(t)}">{bare(charts[i])}</div></a>'
+        f'<a class="block" href="/themes/{sl}/"><div class="btext"><span class="no{" o" if i == 1 else ""}">{i+1:02d}</span><b>{e(t)}</b><p>{e(x)}</p>{arrows([q for q, _ in THEME_QUESTIONS[sl]], "Questions answered")}<span class="more">Read the full analysis</span></div><div class="bchart" role="img" aria-label="Chart: {e(t)}">{bare(charts[i])}</div></a>'
         for i, (sl, t, x) in enumerate(THEME_PAGES)) + '</div>'
     tools = tools_html()
     basics = f'''<section class="fullband"><div class="in"><p class="kicker">Start here</p><h2 style="margin-top:4px">New to the Security Council?</h2><p class="muted">The basics in five boxes. <a href="/about/security-council/">Read the full explainer</a>.</p>
@@ -412,6 +448,7 @@ def eras_pages():
         nav = (f'<p class="meta">{"Previous: " + era_link(i-1) if i else ""}{" &middot; " if 0 < i < 7 else ""}{"Next: " + era_link(i+1) if i < 7 else ""}</p>')
         body = f'''<p class="kicker">Era {i+1} of 8</p><h1>{er["a"]} to {er["b"]}: {e(er["name"])}</h1><p class="lede">Opened by: {e(OPENED[i])}.</p>
 <p>{ERA_NOTES[i]}</p>
+{qbox([('Which regions and crises did the Council deal with?', 'where-the-council-looked'), ('Which subjects rose in the texts?', 'what-rose-in-the-texts'), ('Who vetoed, and how often?', 'vetoes'), ('Which resolutions of the era are cited most?', 'most-cited-resolutions-of-the-era'), (f'All {st["n"]} resolutions, with their subjects', f'all-{st["n"]}-resolutions')], 'On this page')}
 <div class="stats"><div><b>{st["n"]}</b><span>resolutions</span></div><div><b>{st["per_year"]}</b><span>per year</span></div><div><b>{st["unan"]}%</b><span>adopted unanimously</span></div><div><b>{st["vetoed"]}</b><span>vetoed drafts</span></div><div><b>{st["flags"]["ch7"]}%</b><span>under Chapter VII</span></div></div>
 {fig(bars_chart([(str(y), Y[y]['n']) for y in yrs], f'Resolutions per year, {er["a"]} to {er["b"]}', 'Resolutions adopted each year', accent_keys=(str(max(yrs, key=lambda y: Y[y]['n'])),)), CAP_VOTES)}
 <h2>Where the Council looked</h2><div class="tw" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th>Region of the situation</th><th class="num">Share</th></tr></thead><tbody>{reg}</tbody></table></div>
@@ -431,7 +468,7 @@ def theme_pages():
                  'unity-and-division': 'How the UN Security Council votes: unanimity and division since 1946', 'where-the-council-looks': 'Which countries the UN Security Council deals with most',
                  'from-advising-to-ordering': 'Chapter VII and binding Security Council resolutions', 'wars-inside-states': 'Civilians, women and children in Security Council resolutions'}
     for sl, t, x in THEME_PAGES:
-        body = f'<p class="kicker">Theme</p><h1>{e(t)}</h1><p class="lede">{e(x)}</p>{theme_body(sl)}'
+        body = f'<p class="kicker">Theme</p><h1>{e(t)}</h1><p class="lede">{e(x)}</p>{qbox(THEME_QUESTIONS[sl], "Questions answered on this page")}{theme_body(sl)}'
         SEO_DESC = {'where-the-council-looks': x + ' Which regions and countries the Security Council has dealt with most, era by era, since 1946.'}
         write(f'/themes/{sl}/', page(f'/themes/{sl}/', SEO_TITLE.get(sl, t), SEO_DESC.get(sl, x), body, pagefind=True, filters={'type': 'Analysis'}, crumbs=[('/', 'Home'), ('/themes/', 'Themes'), (None, t)]))
     write('/themes/new-agendas/', page('/themes/new-agendas/', 'New agendas and tools of the Security Council', 'When protection of civilians, women and peace, terrorism, climate change and other agendas first entered UN Security Council resolutions.',
@@ -464,7 +501,7 @@ def votes_pages():
     curnames = [CNAME_ANY(c) for c in D['current_members']]
     p5 = [x for x in curnames if x[1]]; e10 = [x for x in curnames if not x[1]]
     li = lambda xs: ', '.join(f'<a href="/votes/{s}/">{e(nm)}</a>' if s else e(nm) for nm, _, s in xs)
-    body = f'''<h1>UN Security Council members and votes</h1><p class="lede">How each of the {len(COUNTRIES)} countries that have sat on the Council voted, from {FULL_YEARS[0]} to {LAST_FULL}.</p>
+    body = f'''<h1>UN Security Council members and votes</h1><p class="lede">How each of the {len(COUNTRIES)} countries that have sat on the Council voted, from {FULL_YEARS[0]} to {LAST_FULL}.</p>{qbox(TOOL_CAN['/votes/'], 'What you can do')}
 <h2>Members in 2026</h2><p>The Council has fifteen members. <b>Permanent members</b> (with veto power): {li(p5)}. <b>Elected members</b>, chosen by the General Assembly for two-year terms: {li(e10)}. <span class="meta">Members voting on {D["current_as_of"]}.</span></p>
 {fig(agree_chart(), CAP_VOTES)}<p><a href="/themes/the-veto/">Every veto</a> &middot; <a href="/votes/drafts/">All failed and vetoed drafts</a> &middot; <a href="/themes/unity-and-division/">Unity and division</a></p>
 <h2>All members</h2><p class="meta">Years with at least one recorded vote. Abstentions on adopted resolutions; no votes on adopted and failed drafts; vetoes are no votes by a permanent member on a vetoed draft.</p>
@@ -571,7 +608,7 @@ def resolution_pages():
                                          f'<h1>Resolutions of {y}</h1><p class="lede">{len(rs)} resolutions{f", {Y[y][chr(117)]}% unanimous" if Y[y]["u"] is not None else ""}. {era_link(rs[0]["era"])}.</p><ul class="plain">{lst}</ul>', crumbs=[('/', 'Home'), ('/resolutions/', 'Resolutions'), (None, str(y))]))
         yl += f'<a href="/resolutions/year/{y}/">{y}</a> <span class="meta">{len(rs)}</span> '
     write('/resolutions/', page('/resolutions/', 'All UN Security Council resolutions since 1946', f'Browse all {fmt(len(R))} UN Security Council resolutions from 1946 to 2026 by year, each with its full text, how the members voted and the resolutions it cites.',
-                                f'<h1>All resolutions</h1><p class="lede">{fmt(len(R))} resolutions, from resolution 1 on 25 January 1946 to resolution {len(R)} in {years[-1]}. Pick a year, or <a href="/search/">search the full text</a>.</p><div class="yearnav">{yl}</div>'))
+                                f'<h1>All resolutions</h1><p class="lede">{fmt(len(R))} resolutions, from resolution 1 on 25 January 1946 to resolution {len(R)} in {years[-1]}. Pick a year, or <a href="/search/">search the full text</a>.</p>{qbox(TOOL_CAN['/resolutions/'], 'What you can do')}<div class="yearnav">{yl}</div>'))
 
 # ------------- SEARCH, LAB, ABOUT -------------
 def misc_pages():
@@ -580,14 +617,14 @@ def misc_pages():
     write('/search/', page('/search/', 'Search all Security Council resolutions', f'Search the full text of all {fmt(len(R))} UN Security Council resolutions since 1946, and filter by era, region, theme, Charter wording, vote and country.',
                            f'''<h1>Super search</h1><p class="lede">Search the full text of every resolution. Narrow by era, region, theme, Charter wording and vote.</p>
 <form class="search-hero" id="sform" role="search"><label for="q" class="sr">Search</label><input id="q" class="q" type="search" placeholder="Words or a phrase in quotes" autocomplete="off"><button>Search</button></form>
-<div class="sgrid"><aside class="facets" id="facets" aria-label="Filters"></aside><div><div class="count" id="count" aria-live="polite"></div><div id="latest"><h2 style="margin-top:0;font-size:22px">Latest resolutions</h2><div class="results">{LATEST}</div><p><a href="/resolutions/">All resolutions by year</a></p></div><div class="results" id="results"></div><p><button class="btn light" id="more" hidden>More results</button></p></div></div>
+{qbox(TOOL_CAN['/search/'], 'What you can do')}<div class="sgrid"><aside class="facets" id="facets" aria-label="Filters"></aside><div><div class="count" id="count" aria-live="polite"></div><div id="latest"><h2 style="margin-top:0;font-size:22px">Latest resolutions</h2><div class="results">{LATEST}</div><p><a href="/resolutions/">All resolutions by year</a></p></div><div class="results" id="results"></div><p><button class="btn light" id="more" hidden>More results</button></p></div></div>
 <script src="/assets/search.js?v={ASSET_V}" type="module"></script>''', wide=True, index=True))
     presets = ['aggression', 'breach of the peace', 'threat to the peace', 'Chapter VII', 'sovereignty', 'self-determination', 'terrorism', 'climate change', 'sexual violence', 'apartheid', 'humanitarian', 'all necessary means']
     chips = ''.join(f'<button type="button" class="chip" data-q="{e(p)}">{e(p)}</button>' for p in presets)
     write('/language/', page('/language/', 'Language lab: how the Security Council\'s words changed', 'Type any word or phrase and see how often UN Security Council resolutions used it, year by year since 1946.',
                              f'''<h1>Language lab</h1><p class="lede">Type a word or a phrase and see the share of resolutions using it each year since 1946.</p>
 <form class="search-hero" id="lform"><label for="lq" class="sr">Word or phrase</label><input id="lq" class="q" type="search" placeholder="e.g. aggression" autocomplete="off"><button>Show</button></form>
-<div class="chips">{chips}</div>
+{qbox(TOOL_CAN['/language/'], 'What you can do')}<div class="chips">{chips}</div>
 <figure id="lchart" aria-live="polite"></figure><div id="llist"></div>
 <p class="note">How it works: the lab counts resolutions whose text matches the word (and related forms, so "sanction" also finds "sanctions"). Put a phrase in quotes for an exact match. Shares are of all resolutions adopted that year.</p>
 <script src="/assets/lab.js?v={ASSET_V}" type="module"></script>'''))
