@@ -43,7 +43,7 @@ npm install
 pip install pillow
 ```
 
-Download the three sources into `sources/` as described in [`sources/README.md`](sources/README.md). Then:
+Get the three sources into `sources/`: either restore the frozen snapshot from [funkyfreedom/unsc-sources](https://github.com/funkyfreedom/unsc-sources) (`./unsc-sources/restore.sh unsc/sources`), or download them from the originals as described in [`sources/README.md`](sources/README.md). Then:
 
 ```
 npm run build     # merge the sources, write the pages, build search, export the CSVs

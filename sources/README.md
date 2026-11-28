@@ -1,5 +1,7 @@
 # Sources
 
+**Quickest route:** a frozen copy of all three sources, the exact versions the site was built from, is in [funkyfreedom/unsc-sources](https://github.com/funkyfreedom/unsc-sources) (12 MB). From the folder that holds both repositories, run `./unsc-sources/restore.sh unsc/sources`. Or download them from the originals as below.
+
 The build reads three open datasets from this folder. They aren't committed here because they belong to their authors and add up to about 250 MB. Download them like this, from the repository root:
 
 ```
