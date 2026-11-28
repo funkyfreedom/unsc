@@ -1,4 +1,4 @@
-"""Draw the social share image (dist/assets/share-v3.png). Needs the Inter .otf fonts."""
+"""Draw the social share image (dist/assets/share-v4.png). Needs the Inter .otf fonts."""
 from PIL import Image, ImageDraw, ImageFont
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -42,4 +42,13 @@ d.line((left*S,base*S,right*S,base*S),fill=(185,184,174),width=2*S)
 for y in (1950,1970,1990,2010):
     i=ys.index(y); d.text(((left+i*bw+bw/2)*S,(base+12)*S),str(y),font=f('Inter-Medium.otf',18),fill=muted,anchor='ma')
 d.text((60*S,600*S),'Resolutions adopted per year, 1946 to 2025',font=f('Inter-Medium.otf',18),fill=muted)
-im.resize((W,H),Image.LANCZOS).save(os.path.join(DIST,'assets','share-v3.png'),optimize=True)
+# reform pill, bottom right
+red=(179,38,30); peach=(253,241,235); edge=(240,201,194)
+ft=f('Inter-Bold.otf',21); txt='4 ideas for reform'
+tw=d.textlength(txt,font=ft)/S
+x1=W-60; x0=x1-tw-62; py0,py1=196,236
+d.rounded_rectangle((x0*S,py0*S,x1*S,py1*S),radius=19*S,fill=peach,outline=edge,width=2*S)
+d.ellipse(((x0+8)*S,(py0+9)*S,(x0+30)*S,(py0+31)*S),fill=red)
+d.text(((x0+19)*S,(py0+20)*S),'4',font=f('Inter-ExtraBold.otf',15),fill='white',anchor='mm')
+d.text(((x0+40)*S,(py0+20)*S),txt,font=ft,fill=red,anchor='lm')
+im.resize((W,H),Image.LANCZOS).save(os.path.join(DIST,'assets','share-v4.png'),optimize=True)

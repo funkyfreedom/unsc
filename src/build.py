@@ -402,6 +402,21 @@ def home():
         f'<a class="block" href="/themes/{sl}/"><div class="btext"><span class="no{" o" if i == 1 else ""}">{i+1:02d}</span><b>{e(t)}</b><p>{e(x)}</p>{arrows([q for q, _ in THEME_QUESTIONS[sl]], "Questions answered")}<span class="more">Read the full analysis</span></div><div class="bchart" role="img" aria-label="Chart: {e(t)}">{bare(charts[i])}</div></a>'
         for i, (sl, t, x) in enumerate(THEME_PAGES)) + '</div>'
     tools = tools_html()
+    nn = lambda x: int(x) if str(x).isdigit() else -1
+    vet = [d for d in DRAFTS if d['outcome'] == 'vetoed']
+    lone9 = sum(1 for d in vet if len(d['vetoed_by']) == 1 and nn(d['yes']) >= 9)
+    big13 = sum(1 for d in vet if nn(d['yes']) >= 13)
+    conflicts = sum(1 for date, who, _ in CONFLICT_CASES for d in vet if d['date'] == date and any(who in x for x in d['vetoed_by']))
+    since01 = [r for r in R if r['year'] >= 2001]
+    afr01 = round(100 * sum(r['region'] == 'Africa' for r in since01) / len(since01))
+    ideas = [(1, 'A veto should need two permanent members', f'{lone9} vetoed drafts had the votes to pass and were blocked by one member alone.'),
+             (2, 'No vote on a conflict you are part of', f'At least {conflicts} vetoes concerned a conflict the vetoing member was part of.'),
+             (3, 'A veto against 13 or 14 votes goes to the General Assembly', f'{big13} drafts were vetoed even though 13 or more members voted for them.'),
+             (4, 'Permanent seats for Africa', f'{afr01}% of resolutions since 2001 are about Africa, which holds no permanent seat.')]
+    cards = ''.join(f'<a class="idea" href="/reform/#idea-{k}"><span class="ino">{k}</span><b>{e(t)}</b><span>{e(x)}</span></a>' for k, t, x in ideas)
+    reform_band = f'''<section class="reformband" id="reform" aria-labelledby="reform-h"><div class="in"><p class="kicker">Reform</p><h2 id="reform-h">Four ideas to reform the Security Council</h2>
+<p class="rlede">Reform has been negotiated for decades without agreement. The votes and vetoes on this site point to four concrete proposals. They would cost the permanent members influence, so none will pass easily. We put them forward to open debate.</p>
+<div class="ideas">{cards}</div><p style="margin:22px 0 0"><a class="btn" href="/reform/">Read the four ideas and the evidence</a></p></div></section>'''
     basics = f'''<section class="fullband"><div class="in"><p class="kicker">Start here</p><h2 style="margin-top:4px">New to the Security Council?</h2><p class="muted">The basics in five boxes. <a href="/about/security-council/">Read the full explainer</a>.</p>
 <div class="basics">
 <a class="basic" href="/about/security-council/"><span class="tag">What it is</span><b>The UN's body for peace and security</b><span>All UN members agree to carry out its decisions (Article 25 of the Charter).</span></a>
@@ -414,12 +429,10 @@ def home():
 <p class="lede">Understanding the Security Council through its resolutions: patterns in themes, voting and language since 1946, drawn from every resolution, vote and veto. Every figure is counted from the documents.</p>
 <form class="search-hero" action="/search/" role="search"><label for="hq" class="sr">Search all resolutions</label><input id="hq" name="q" type="search" placeholder="Search all {fmt(len(R))} resolutions: Rwanda, sanctions, 242"><button>Search</button></form>
 <div class="chips"><a class="chip" href="/resolutions/242/">Resolution 242</a><a class="chip" href="/resolutions/1325/">1325 Women and peace</a><a class="chip" href="/resolutions/678/">678 Kuwait</a><a class="chip" href="/themes/the-veto/">Every veto</a></div></div>
-<div class="mini"><p class="meta" style="font-weight:700;color:var(--text);margin-bottom:6px">Resolutions per year, {FULL_YEARS[0]} to {LAST_FULL}</p><svg viewBox="0 0 560 240" role="img" aria-label="Resolutions per year, {FULL_YEARS[0]} to {LAST_FULL}: {Y[peak_y]['n']} in {peak_y}, {Y[LAST_FULL]['n']} in {LAST_FULL}">{mini}</svg><div class="lbl"><span>{FULL_YEARS[0]}</span><b>{Y[peak_y]['n']} in {peak_y}</b><b>{Y[LAST_FULL]['n']} in {LAST_FULL}</b></div></div></section>
+<div class="mini"><p class="meta" style="font-weight:700;color:var(--text);margin-bottom:6px">Resolutions per year, {FULL_YEARS[0]} to {LAST_FULL}</p><svg viewBox="0 0 560 240" role="img" aria-label="Resolutions per year, {FULL_YEARS[0]} to {LAST_FULL}: {Y[peak_y]['n']} in {peak_y}, {Y[LAST_FULL]['n']} in {LAST_FULL}">{mini}</svg><div class="lbl"><span>{FULL_YEARS[0]}</span><b>{Y[peak_y]['n']} in {peak_y}</b><b>{Y[LAST_FULL]['n']} in {LAST_FULL}</b></div><a class="reformcue" href="#reform"><span>New</span> Four ideas for reform <i aria-hidden="true">&darr;</i></a></div></section>
+{reform_band}
 {stats}
 {blocks}
-<h2>Reform: four ideas from the record</h2><p>Member states have argued over Council reform for decades. The votes and vetoes point to four concrete proposals, put forward to open debate.</p>
-{qbox([('A veto should need two permanent members', '/reform/#idea-1'), ('No vote on a conflict you are part of', '/reform/#idea-2'), ('A veto against 13 or 14 votes goes to the General Assembly for action', '/reform/#idea-3'), ('Permanent seats for Africa', '/reform/#idea-4')], 'The proposals')}
-<p><a class="btn" href="/reform/">Read the four ideas</a></p>
 <h2>At a glance</h2>{fig(timeline(), CAP_VOTES)}<p>{glance}</p>
 <h2>The eight eras</h2><p>The periods follow political breaks, not decades. Each break shows in the data: a jump in output, a change in unanimity, a new veto caster or new words.</p>{era_table()}
 {basics}
@@ -429,7 +442,7 @@ def home():
          'potentialAction': {'@type': 'SearchAction', 'target': SITE + '/search/?q={q}', 'query-input': 'required name=q'}},
         {'@type': 'Organization', '@id': SITE + '/#org', 'name': NAME, 'url': SITE + '/', 'logo': {'@type': 'ImageObject', 'url': SITE + '/assets/logo.png', 'width': 512, 'height': 512},
          'founder': {'@type': 'Person', 'name': "Daniel D'Esposito", 'sameAs': 'https://www.linkedin.com/in/ddesposito'}}]}
-    write('/', page('/', 'Understanding the UN Security Council through its resolutions', f'80 years of the UN Security Council, analysed: patterns in themes, voting and language across {fmt(len(R))} resolutions since 1946, with every vote and veto.', body, jsonld=ld))
+    write('/', page('/', 'Understanding the UN Security Council through its resolutions', f'80 years of the UN Security Council: patterns in themes, voting and language across {fmt(len(R))} resolutions, every vote and veto, and four ideas for reform.', body, jsonld=ld))
 
 # ------------- ERAS -------------
 def eras_pages():

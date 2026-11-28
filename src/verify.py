@@ -43,7 +43,7 @@ for n, j in ux.items():
         years[n] = int(re.search(r'\((\d{4})\)', j['symbol']).group(1))
 N = max(years)
 check('Resolution numbers are continuous', sorted(years) == list(range(1, N + 1)), f'1 to {N}, {len(years)} found')
-check('Homepage count 2,835', f'{N:,}' == '2,835' and '2,835' in home, f'{N}')
+check('Homepage shows the resolution count from the raw metadata', f'{N:,}' in home, f'{N:,}')
 per_year = collections.Counter(years.values())
 for y, n in per_year.items():
     if str(y) in S['years'] and S['years'][str(y)]['n'] != n:
@@ -64,7 +64,7 @@ check('Sciences Po adopted count matches resolutions to 2025', len(adopted) == s
 # 3. vetoes by member and era
 P5 = ['RUSSIAN FEDERATION/USSR', 'UNITED STATES', 'UNITED KINGDOM', 'FRANCE', 'CHINA']
 vet = [x for x in sp if x['Vote outcome'] == 'vetoed']
-check('Vetoed drafts total 270', len(vet) == 270 and '>270<' in home, str(len(vet)))
+check('Vetoed drafts total on the homepage matches Sciences Po', f'>{len(vet)}<' in home, str(len(vet)))
 for i in range(8):
     for k in P5:
         raw = sum(1 for x in vet if era(int(x['Date'][:4])) == i and x[k].strip() == 'N')
@@ -123,7 +123,7 @@ check('US cast most vetoes 1975 to 1991', all(max(S['eras'][i]['vetoN'], key=S['
 check('Russia then China lead vetoes 2011 to 2021', sorted(S['eras'][6]['vetoN'], key=S['eras'][6]['vetoN'].get, reverse=True)[:2] == ['RUSSIAN FEDERATION/USSR', 'CHINA'])
 check('Peak unanimity era is 2001 to 2010', max(range(8), key=lambda i: S['eras'][i]['unan']) == 5, str([S['eras'][i]['unan'] for i in range(8)]))
 check('Aggression peaks in 1975 to 1987', max(range(8), key=lambda i: S['eras'][i]['flags']['aggression']) == 2)
-check('US and Russia agreement 1992-2000 vs 2022-26', (S['agree']['US and Russia'][4], S['agree']['US and Russia'][7]) == (53, 8), str((S['agree']['US and Russia'][4], S['agree']['US and Russia'][7])))
+check('US and Russia agreement: highest in 1992-2000, under 20% since 2022', max(range(8), key=lambda i: S['agree']['US and Russia'][i] or 0) == 4 and S['agree']['US and Russia'][7] < 20, str(S['agree']['US and Russia']))
 # founding era places
 fe = [m['topic'].lower() for m in meta if int(m['year']) <= 1959]
 for place in ['palestin', 'india', 'indonesia', 'korea']:

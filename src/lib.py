@@ -113,7 +113,7 @@ footer.site p{margin:0 0 8px;max-width:760px}
 @media (max-width:760px){body{font-size:16.5px}h1{font-size:28px}h2{font-size:21px;margin-top:36px}.lede{font-size:17.5px}.sgrid{grid-template-columns:1fr}.facets{order:2}.facets label{padding:7px 0}nav.main{margin-left:0;width:100%}nav.main a{padding:8px 0}main{padding:18px 16px 48px}.bar{padding:12px 16px}.cscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}.cscroll svg{min-width:620px}.cscroll:after{content:'Swipe to see the whole chart';display:block;font-size:12px;color:var(--muted);margin-top:4px}.ctitle{font-size:16px}nav.main{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;font-size:15px;gap:20px;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}nav.main::-webkit-scrollbar{display:none}nav.main{padding-right:48px;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}.brand{font-size:17px}.copylink{font-size:13px;min-height:32px;padding:4px 10px}.stats b{font-size:22px}.search-hero{flex-wrap:wrap}.search-hero button{flex:1 0 100%;min-height:48px}.cols{columns:1}td,th{padding:8px 8px}}
 /* home */
 body{overflow-x:clip}
-.fullband{width:100vw;margin:56px 0 0 calc(50% - 50vw);background:var(--band);padding:44px 0 52px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.reformcue{display:inline-flex;align-items:center;gap:8px;margin-top:14px;font-size:14.5px;font-weight:600;color:var(--red-ink);border:1px solid #f0c9c2;background:#fdf3ef;border-radius:99px;padding:6px 14px 6px 6px}.reformcue span{background:var(--red-ink);color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:99px;padding:2px 8px}.reformcue i{font-style:normal}.reformcue:hover{border-color:var(--red)}.reformband{width:100vw;margin:40px 0 0 calc(50% - 50vw);background:linear-gradient(180deg,#fdf1eb,#fbe9e1);border-top:1px solid #f1d6ca;border-bottom:1px solid #f1d6ca;padding:40px 0 46px}.reformband .in{max-width:var(--max);margin:0 auto;padding:0 20px}.reformband h2{margin-top:4px}.reformband h2::before{display:none}.reformband .rlede{max-width:760px;color:#4a3f3a;font-size:17px}.ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:18px}.idea{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid #efd5ca;border-top:3px solid var(--red);border-radius:10px;padding:16px 18px;color:var(--text)}.idea:hover{border-color:var(--red)}.idea .ino{font-weight:800;font-size:14px;color:var(--red-ink)}.idea b{font-size:17px;line-height:1.3}.idea span:last-child{font-size:14.5px;color:#4a4944;line-height:1.5}.fullband{width:100vw;margin:56px 0 0 calc(50% - 50vw);background:var(--band);padding:44px 0 52px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 .fullband .in{max-width:var(--max);margin:0 auto;padding:0 20px}
 .tools{border-top:2px solid var(--text)}
 .tool{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:center;padding:40px 0;border-bottom:1px solid var(--rule)}
@@ -197,17 +197,17 @@ def page(path, title, desc, body, *, wide=False, jsonld=None, index=True, head_e
 <meta property="og:title" content="{e(title)}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{canonical}">
-<meta property="og:image" content="{SITE}/assets/share-v3.png">
-<meta property="og:image:secure_url" content="{SITE}/assets/share-v3.png">
+<meta property="og:image" content="{SITE}/assets/share-v4.png">
+<meta property="og:image:secure_url" content="{SITE}/assets/share-v4.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Security Council Record: understanding the UN Security Council through its resolutions, patterns in themes, voting and language since 1946">
+<meta property="og:image:alt" content="Security Council Record: 80 years of the UN Security Council, a chart of resolutions per year since 1946, and four ideas for reform">
 <meta property="og:locale" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{e(title)}">
 <meta name="twitter:description" content="{e(desc)}">
-<meta name="twitter:image" content="{SITE}/assets/share-v3.png">
-<meta name="twitter:image:alt" content="Security Council Record: understanding the UN Security Council through its resolutions, patterns in themes, voting and language since 1946">
+<meta name="twitter:image" content="{SITE}/assets/share-v4.png">
+<meta name="twitter:image:alt" content="Security Council Record: 80 years of the UN Security Council, a chart of resolutions per year since 1946, and four ideas for reform">
 <meta name="theme-color" content="#1d1d1b">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
