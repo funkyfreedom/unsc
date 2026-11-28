@@ -11,8 +11,8 @@ This repository holds the code that builds the site, the open data tables behind
 1. **The Council went from recommending to ordering.** "Decides" appears in 20% of resolutions in the founding era and 96% since 2022. "Acting under Chapter VII" went from about 1% of resolutions before 1988 to 50%.
 2. **The vocabulary of war changed.** "Aggression" peaked in 1975 to 1987, mostly about South Africa, then all but disappeared. "Breach of the peace" was found for only four wars, the last in 1990. "Threat to the peace" became the routine trigger: 2% of resolutions in the founding era, 55% today.
 3. **The veto map flipped twice.** The USSR cast most vetoes until 1960, the United States from the 1970s to the 1990s, Russia and China since 2011.
-4. **Unity rose and is now falling.** Unanimous adoption climbed from 39% in the founding years to 93% in 2001 to 2010, then fell to 61% in 2025. On contested votes the US and Russia now agree 8% of the time, against 57% around 1990.
-5. **From wars between states to wars inside them.** Civilians, women, children and sexual violence were almost absent before 1999. Women now appear in 59% of resolutions and civilians in 38%.
+4. **Unity rose and is now falling.** Unanimous adoption climbed from 39% in the founding years to 93% in 2001 to 2010, then fell to 61% in 2025. On contested votes the US and Russia now agree 8% of the time, against 53% in the 1990s.
+5. **From wars between states to wars inside them.** The civil wars of the 1990s, from Somalia and Bosnia to Rwanda, changed the texts: "humanitarian" went from 9% of resolutions in 1988 to 1991 to 44% in 1992 to 2000, and rape was first condemned for Bosnia in 1992. From 1999 civilians, children and women became standing agendas: women now appear in 59% of resolutions and civilians in 54%.
 6. **Africa took over the agenda.** It went from 0% of resolutions in the founding era to 52% in 2011 to 2021.
 
 Each finding has its own page on the site with the charts and the resolutions behind it.

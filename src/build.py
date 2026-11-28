@@ -10,7 +10,7 @@ BYN = {r['n']: r for r in R}
 P5KEYS = ['RUSSIAN FEDERATION/USSR', 'UNITED STATES', 'UNITED KINGDOM', 'FRANCE', 'CHINA']
 P5NAME = {'RUSSIAN FEDERATION/USSR': 'USSR / Russia', 'UNITED STATES': 'United States', 'UNITED KINGDOM': 'United Kingdom', 'FRANCE': 'France', 'CHINA': 'China'}
 ERA_LABELS = [f"{e['a']}-{str(e['b'])[2:] if e['b'] < 2000 or e['a'] >= 2000 else e['b']}" for e in ERAS]
-ERA_LABELS = ['1946-59', '1960-74', '1975-87', '1988-93', '1994-2000', '2001-10', '2011-21', '2022-26']
+ERA_LABELS = ['1946-59', '1960-74', '1975-87', '1988-91', '1992-2000', '2001-10', '2011-21', '2022-26']
 pages = []  # (path, html)
 
 def write(path, html_):
@@ -147,7 +147,7 @@ def era_table():
     return f'<div class="tw" tabindex="0" role="region" aria-label="Table of the eight eras"><table class="eras"><thead><tr><th>Era</th><th>Opened by</th><th class="num">Per year</th><th class="num">Unanimous</th><th>What the documents show</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
 
 OPENED = ['The UN starts work', '17 African states admitted in 1960; Council enlarged to 15 in 1965', 'End of the Portuguese empire, wars in Southern Africa and Lebanon',
-          'Iran and Iraq ceasefire (598, 1987), end of the Cold War', 'Rwanda genocide, war in Bosnia', '9/11, the women and peace agenda (1325, 2000)',
+          'Iran and Iraq ceasefire (598, 1987), end of the Cold War', 'Break-up of the Soviet Union and Yugoslavia, wars in Somalia and Bosnia, then the Rwanda genocide', 'The 9/11 attacks and the counter-terrorism resolution 1373 (2001)',
           'Libya intervention 2011, Syria vetoes from October 2011', "Russia's invasion of Ukraine"]
 s = ES
 def vn(i, k):
@@ -157,8 +157,8 @@ ERA_NOTES = [
     f"Palestine, Kashmir, Indonesia, Korea. {s[0]['reg'].get('Institutional',0)}% of resolutions concern admissions, elections or appointments. The USSR casts {vn(0,'RUSSIAN FEDERATION/USSR')} of the {sum(s[0]['vetoN'].values())} vetoes and {s[0]['failed']} drafts fail for lack of votes. Palestine 1948 ({rlink(54)}) is the first \"threat to the peace\" finding, Korea 1950 ({rlink(82)}) the first \"breach of the peace\".",
     f"Africa rises to {s[1]['reg'].get('Africa',0)}% of resolutions. First mandatory sanctions, on Southern Rhodesia ({rlink(232)}). First \"Acting under Chapter VII\" ({rlink(253)}). The UK casts {vn(1,'UNITED KINGDOM')} vetoes; the US casts its first in {first_us_veto}.",
     f"The \"aggression\" era: the word appears in {s[2]['flags']['aggression']}% of resolutions, most of them about South Africa. Apartheid appears in {s[2]['themes']['apartheid']}%. The US becomes the main veto caster ({vn(2,'UNITED STATES')}), with the UK ({vn(2,'UNITED KINGDOM')}) and France ({vn(2,'FRANCE')}).",
-    f"Output rises to {s[3]['per_year']} a year, peaking at {Y[peak_y]['n']} resolutions in {peak_y}. Kuwait 1990 ({rlink(660)}) is the last \"breach of the peace\"; {rlink(678)} authorises \"all necessary means\". Europe, mostly the former Yugoslavia, reaches {s[3]['reg'].get('Europe',0)}%.",
-    f"Africa {s[4]['reg'].get('Africa',0)}%, Europe {s[4]['reg'].get('Europe',0)}%. \"Humanitarian\" in {s[4]['themes']['humanitarian']}%. A tribunal for Rwanda ({rlink(955)}). Protection of civilians becomes an agenda item ({rlink(1265)}). Only {s[4]['vetoed']} drafts are vetoed.",
+    f"Output rises to {s[3]['per_year']} a year as the Cold War ends: ceasefires and peace operations for Iran and Iraq, Afghanistan, Namibia and Central America. Kuwait 1990 ({rlink(660)}) is the last \"breach of the peace\"; {rlink(678)} authorises \"all necessary means\". Only {s[3]['vetoed']} drafts are vetoed.",
+    f"Wars inside states take over: Somalia, the former Yugoslavia, Cambodia, Rwanda, Haiti, Angola, Liberia. Output peaks at {Y[peak_y]['n']} resolutions in {peak_y}; \"humanitarian\" appears in {s[4]['themes']['humanitarian']}% of resolutions, against {s[3]['themes']['humanitarian']}% in 1988 to 1991. Rape is condemned for Bosnia ({rlink(798)}), and tribunals are set up for the former Yugoslavia ({rlink(827)}) and Rwanda ({rlink(955)}). Europe {s[4]['reg'].get('Europe',0)}%, Africa {s[4]['reg'].get('Africa',0)}%. In 1999 protection of civilians becomes an agenda item ({rlink(1265)}).",
     f"Peak unity: {s[5]['unan']}% unanimous. Chapter VII in {s[5]['flags']['ch7']}% of resolutions. Terrorism becomes a general threat ({rlink(1373)}). Women in {s[5]['themes']['women']}%, justice and impunity in {s[5]['themes']['justice']}%. Africa {s[5]['reg'].get('Africa',0)}%.",
     f"Longest texts (median {fmt(s[6]['words'])} words). Sanctions in {s[6]['themes']['sanctions']}%, women in {s[6]['themes']['women']}%, civilians in {s[6]['themes']['civilians']}%. Russia ({vn(6,'RUSSIAN FEDERATION/USSR')}) and China ({vn(6,'CHINA')}) lead the vetoes. The US and Russia vote alike on {AGREE['US and Russia'][6]}% of contested votes.",
     f"Output falls to {s[7]['per_year']} a year; {LAST_FULL} has {Y[LAST_FULL]['n']}, the lowest since {lowest_since}. Middle East {s[7]['reg'].get('Middle East',0)}%, the Americas (mostly Haiti) {s[7]['reg'].get('Americas',0)}%. Russia ({vn(7,'RUSSIAN FEDERATION/USSR')}) and the US ({vn(7,'UNITED STATES')}) lead the vetoes. The one adopted Ukraine resolution ({rlink(2774)}) speaks of a \"conflict\", with no finding of aggression or breach.",
@@ -199,12 +199,13 @@ def region_chart():
                          'Share of resolutions by region of the situation in the title, by era (institutional = admissions, elections, appointments)')
 
 def inside_chart():
-    ser = [dict(name='Human rights', values=[s[i]['themes']['human-rights'] for i in range(8)], color=GREY),
+    ser = [dict(name='Humanitarian', values=[s[i]['themes']['humanitarian'] for i in range(8)], color=GREY, width=2.2),
+           dict(name='Human rights', values=[s[i]['themes']['human-rights'] for i in range(8)], color=GREY),
            dict(name='Children', values=[s[i]['themes']['children'] for i in range(8)], color=GREY, dash='5 3'),
-           dict(name='Protection of civilians', values=[s[i]['themes']['civilians'] for i in range(8)], color=GREY, dash='2 3'),
+           dict(name='Civilians', values=[s[i]['themes']['civilians'] for i in range(8)], color=GREY, dash='2 3'),
            dict(name='Women', values=[s[i]['themes']['women'] for i in range(8)], color=BLUE, width=2.6, bold=True),
            dict(name='Sexual violence', values=[s[i]['themes']['sexual-violence'] for i in range(8)], color=ORANGE, width=2.2, bold=True)]
-    return era_lines_chart(ERA_LABELS, ser, 'Civilians, women and children entered the texts after 1999',
+    return era_lines_chart(ERA_LABELS, ser, 'The 1990s civil wars brought civilians into the texts; standing agendas followed',
                            'Share of resolutions whose text mentions each subject, by era')
 
 def binding_chart():
@@ -247,9 +248,9 @@ THEME_PAGES = [
     ('the-veto', 'The veto map flipped twice',
      f'The USSR cast most vetoes until 1960, the United States from the 1970s to the 1990s, Russia and China since 2011. {TOTAL_VETOED} drafts have been vetoed since 1946.'),
     ('unity-and-division', 'Unity rose and is now falling',
-     f'Unanimous adoption climbed from {s[0]["unan"]}% in the founding years to {s[5]["unan"]}% in 2001 to 2010, then fell to {Y[LAST_FULL]["u"]}% in {LAST_FULL}. On contested votes the US and Russia now agree {AGREE["US and Russia"][7]}% of the time, against {AGREE["US and Russia"][3]}% around 1990.'),
+     f'Unanimous adoption climbed from {s[0]["unan"]}% in the founding years to {s[5]["unan"]}% in 2001 to 2010, then fell to {Y[LAST_FULL]["u"]}% in {LAST_FULL}. On contested votes the US and Russia now agree {AGREE["US and Russia"][7]}% of the time, against {AGREE["US and Russia"][4]}% in the 1990s.'),
     ('wars-inside-states', 'From wars between states to wars inside them',
-     f'Civilians, women, children and sexual violence were almost absent before 1999. Women now appear in {s[6]["themes"]["women"]}% of resolutions and civilians in {s[6]["themes"]["civilians"]}%. The median resolution grew from {s[1]["words"]} words in 1960 to 1974 to {fmt(s[6]["words"])} in 2011 to 2021.'),
+     f'The civil wars of the 1990s, from Somalia and Bosnia to Rwanda, changed the texts: "humanitarian" went from {s[3]["themes"]["humanitarian"]}% of resolutions in 1988 to 1991 to {s[4]["themes"]["humanitarian"]}% in 1992 to 2000, and rape was first condemned for Bosnia in 1992. From 1999 civilians, children and women became standing agendas: women now appear in {s[6]["themes"]["women"]}% of resolutions and civilians in {s[6]["themes"]["civilians"]}%.'),
     ('where-the-council-looks', 'Africa took over the agenda',
      f'Africa went from {s[0]["reg"].get("Africa",0)}% of resolutions in the founding era to {s[6]["reg"].get("Africa",0)}% in 2011 to 2021.'),
 ]
@@ -259,7 +260,7 @@ THEME_QUESTIONS = {
     'language-of-threat': [('What do "threat to the peace", "breach of the peace" and "aggression" mean?', 'chart-aggression-faded'), ('Which four wars did the Council call a breach of the peace?', 'breach-of-the-peace-open-invasions-only'), ("Has it ever called Russia's war in Ukraine an act of aggression?", 'aggression-a-cold-war-word')],
     'the-veto': [('What is veto power, and who holds it?', 'what-is-veto-power'), ('Who vetoed most in each era?', 'chart-the-veto-moved'), ('Which drafts did Russia and China veto together?', 'joint-russia-and-china-vetoes')],
     'unity-and-division': [('How often are resolutions adopted unanimously, year by year?', 'chart-unanimity-rose'), ('How often do the US and Russia vote the same way?', 'chart-on-contested-votes'), ('Which permanent members abstain most?', 'abstention-is-the-new-protest')],
-    'wars-inside-states': [('When did civilians, women and children enter the texts?', 'chart-civilians-women'), ('How often do resolutions mention sexual violence?', 'chart-civilians-women'), ('Why are resolutions now about eight times longer?', 'chart-resolutions-grew')],
+    'wars-inside-states': [('When did civil wars and humanitarian crises take over the agenda?', 'chart-the-1990s-civil-wars'), ('When was rape first condemned, and when did sexual violence become an agenda?', 'chart-the-1990s-civil-wars'), ('Why are resolutions now about eight times longer?', 'chart-resolutions-grew')],
     'where-the-council-looks': [('Which regions has the Council focused on, era by era?', 'chart-africa-went'), ('Which 20 countries are most often the subject of a resolution?', 'chart-the-20-countries'), ('Why has Europe almost left the adopted texts?', 'chart-the-20-countries')],
 }
 TOOL_CAN = {}  # filled in tools_html(), reused on each tool's own page
@@ -311,7 +312,9 @@ def theme_body(slug):
                 + fig(agree_chart(), CAP_VOTES + f' {fmt(CONTESTED_N)} contested votes.')
                 + f'<h2>Abstention is the new protest</h2><p>Permanent members rarely veto adopted texts; they abstain. Abstentions by each permanent member on adopted resolutions:</p><div class="tw" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th>Era</th>' + ''.join(f'<th class="num">{P5NAME[k]}</th>' for k in P5KEYS) + f'</tr></thead><tbody>{ab}</tbody></table></div><p><a href="/votes/">See every member\'s voting record</a>.</p>')
     if slug == 'wars-inside-states':
-        return (fig(inside_chart(), CAP_TEXT)
+        return (f'<p>Wars inside states were on the agenda long before: the Congo from 1960 ({rlink(143)}) and Cyprus from 1964 ({rlink(186)}). What changed in 1992 is scale. With the Cold War over, civil wars in Somalia, the former Yugoslavia, Cambodia, Rwanda, Haiti, Angola and Liberia became most of the Council\'s work, and their humanitarian side came into the texts: aid convoys, refugees, civilians. {rlink(794)} authorised force to protect relief operations in Somalia. {rlink(798)} condemned the "massive, organized and systematic detention and rape of women" in Bosnia, and the tribunals for the former Yugoslavia ({rlink(827)}) and Rwanda ({rlink(955)}) listed rape as a crime against humanity.</p>'
+                + f'<p>From 1999 these concerns became agendas of their own, discussed for every situation: children ({rlink(1261)}) and civilians ({rlink(1265)}) in 1999, women ({rlink(1325)}) in 2000, sexual violence ({rlink(1820)}) in 2008. That is why their language now appears in most resolutions.</p>'
+                + fig(inside_chart(), CAP_TEXT)
                 + fig(bars_chart([(ERA_LABELS[i], s[i]['words']) for i in range(8)], 'Resolutions grew several times longer', 'Median number of words per resolution, by era', accent_keys=(ERA_LABELS[6],)), CAP_TEXT)
                 + f'<p>The growth in length reflects multidimensional mandates: a peace operation resolution now lists tasks on civilians, human rights, elections, sexual violence, children and the rule of law. <a href="/themes/new-agendas/">When each new agenda arrived</a>.</p>')
     if slug == 'where-the-council-looks':
@@ -342,11 +345,11 @@ def agendas_body():
 # ------------- TOOLS (home) -------------
 def tools_html():
     # 1. search preview: real resolutions about Rwanda
-    rwall = [r for r in R if 'rwanda' in r['text'].lower() and 1994 <= r['year'] <= 2000 and r['flags']['ch7']]
+    rwall = [r for r in R if 'rwanda' in r['text'].lower() and 1992 <= r['year'] <= 2000 and r['flags']['ch7']]
     rw = [r for r in rwall if 'rwanda' in r['topic'].lower()][:3]
     res = ''.join(f'<div class="pr"><span class="pt">UN Security Council Resolution {r["n"]} ({r["year"]})</span><span class="pd">{e(r["topic"][:90])}</span></div>' for r in rw)
     nrw = len(rwall)
-    search_ill = f'''<div class="mock" role="img" aria-label="Preview of Super search: results for Rwanda with filters"><div class="mq"><span>Rwanda</span><span class="mb">Search</span></div><div class="mg"><div class="mf"><span class="fl">Era</span><span class="fc on">1994-2000</span><span class="fc">2001-10</span><span class="fl">Charter wording</span><span class="fc on">Chapter VII</span><span class="fc">Threat to the peace</span><span class="fl">Theme</span><span class="fc">Refugees</span><span class="fc">Justice and impunity</span></div><div class="mr"><span class="mc">{nrw} results</span>{res}</div></div></div>'''
+    search_ill = f'''<div class="mock" role="img" aria-label="Preview of Super search: results for Rwanda with filters"><div class="mq"><span>Rwanda</span><span class="mb">Search</span></div><div class="mg"><div class="mf"><span class="fl">Era</span><span class="fc on">1992-2000</span><span class="fc">2001-10</span><span class="fl">Charter wording</span><span class="fc on">Chapter VII</span><span class="fc">Threat to the peace</span><span class="fl">Theme</span><span class="fc">Refugees</span><span class="fc">Justice and impunity</span></div><div class="mr"><span class="mc">{nrw} results</span>{res}</div></div></div>'''
     # 2. language lab preview: share of resolutions per year using "aggression"
     ys = FULL_YEARS
     cnt = {y: sum(1 for r in R if r['year'] == y and re.search(r'\baggression\b', r['text'].lower())) for y in ys}
@@ -372,7 +375,7 @@ def tools_html():
     rp = f'''<div class="mock rp" role="img" aria-label="Preview of a resolution page: resolution 242 (1967)"><span class="rk">S/RES/242 (1967) · 1967-11-22</span><span class="rh">UN Security Council Resolution 242 (1967)</span><span class="rl">{e(r["topic"])}</span><span class="rb"><span class="badge grey">Unanimous</span> Yes 15 · No 0 · Abstained 0</span><span class="rc">Cited by {len(r["cited_by"])} later resolutions</span><span class="rt">Emphasizing the inadmissibility of the acquisition of territory by war and the need to work for a just and lasting peace in which every State in the area can live in security…</span></div>'''
     rows = [
         ('/search/', 'Super search', 'Search every word of every resolution', f'The full text of all {fmt(len(R))} resolutions, with filters.',
-         [f'Find every Chapter VII resolution on Rwanda from 1994 to 2000 ({nrw} of them)', 'Filter by era, region, theme, Charter wording, vote and country', 'Search an exact phrase in quotes, like "all necessary means"'], search_ill),
+         [f'Find every Chapter VII resolution on Rwanda from 1992 to 2000 ({nrw} of them)', 'Filter by era, region, theme, Charter wording, vote and country', 'Search an exact phrase in quotes, like "all necessary means"'], search_ill),
         ('/language/', 'Language lab', 'See how the Council\'s words changed', 'Type any word or phrase and get its share of resolutions, year by year since 1946.',
          ['Chart any term, from sovereignty to climate change', 'Spot when new vocabulary arrived, like sexual violence', 'Watch Cold War words like aggression fade'], lab_ill),
         ('/votes/', 'Members and votes', 'Find patterns in who votes with whom', f'The voting record of all {len(COUNTRIES)} countries that have sat on the Council.',
@@ -391,7 +394,7 @@ def tools_html():
 def home():
     stats = f'''<div class="stats"><div><b>{fmt(len(R))}</b><span>resolutions, 1946 to 2026</span></div><div class="red"><b>{TOTAL_VETOED}</b><span>vetoed drafts</span></div><div><b>{len(COUNTRIES)}</b><span>countries that have sat on the Council</span></div><div><b>{fmt(len(allvotes))}</b><span>recorded votes</span></div></div>'''
     finds = ''.join(f'<li><b>{e(t)}.</b> {e(x)} <a class="more" href="/themes/{sl}/">Read more</a></li>' for sl, t, x in THEME_PAGES)
-    glance = f'The Council adopted about {s[0]["per_year"]} resolutions a year in its first era and over 60 a year from 1994 to 2010. Output has fallen every year since 2021, to {Y[LAST_FULL]["n"]} in {LAST_FULL}, the lowest since {lowest_since}. The quiet years of the Cold War were divided years: unanimity often sat below half.'
+    glance = f'The Council adopted about {s[0]["per_year"]} resolutions a year in its first era and over 60 a year from 1992 to 2010. Output has fallen every year since 2021, to {Y[LAST_FULL]["n"]} in {LAST_FULL}, the lowest since {lowest_since}. The quiet years of the Cold War were divided years: unanimity often sat below half.'
     maxn = max(Y[y]['n'] for y in FULL_YEARS); bw = 560 / len(FULL_YEARS)
     mini = ''.join(f'<rect x="{i*bw+0.6:.1f}" y="{240-Y[y]["n"]/maxn*240:.1f}" width="{bw-1.2:.1f}" height="{Y[y]["n"]/maxn*240:.1f}" fill="{BLUE if y in (peak_y, LAST_FULL) else GREY}"><title>{y}: {Y[y]["n"]} resolutions</title></rect>' for i, y in enumerate(FULL_YEARS))
     charts = [binding_chart(), lang_chart(), veto_chart(), agree_chart(), inside_chart(), region_chart()]

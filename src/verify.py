@@ -18,7 +18,7 @@ def check(name, cond, detail=''):
 # Report gives 65.2% for 2024. The About page explains this.
 KNOWN = {'Unanimity 2024: site 65, raw 67', 'Sciences Po adopted count matches resolutions to 2025: 2810 vs 2811'}
 
-ERAS = [(1946, 1959), (1960, 1974), (1975, 1987), (1988, 1993), (1994, 2000), (2001, 2010), (2011, 2021), (2022, 2026)]
+ERAS = [(1946, 1959), (1960, 1974), (1975, 1987), (1988, 1991), (1992, 2000), (2001, 2010), (2011, 2021), (2022, 2026)]
 era = lambda y: next(i for i, (a, b) in enumerate(ERAS) if a <= y <= b)
 
 # --- raw sources ---
@@ -104,21 +104,26 @@ ys = S['years']
 check('Output fell every year 2021 to 2025', all(ys[str(y)]['n'] > ys[str(y + 1)]['n'] for y in range(2021, 2025)), str([ys[str(y)]['n'] for y in range(2021, 2026)]))
 low = max(y for y in range(1946, 2025) if ys[str(y)]['n'] <= ys['2025']['n'])
 check('2025 the lowest since 1991', low == 1991, str(low))
-check('Over 60 a year from 1994 to 2010', all(S['eras'][i]['per_year'] > 60 for i in (4, 5)), str([S['eras'][i]['per_year'] for i in (4, 5)]))
+check('Over 60 a year from 1992 to 2010', all(S['eras'][i]['per_year'] > 60 for i in (4, 5)), str([S['eras'][i]['per_year'] for i in (4, 5)]))
 below = sum(1 for y in range(1946, 1988) if ys[str(y)]['u'] is not None and ys[str(y)]['u'] < 50)
 check('Cold War: unanimity "often" below half (>= 1 in 3 years, 1946 to 1987)', below >= 14, f'{below} of 42 years')
 ch = [ys[str(y)]['ch7'] for y in range(1991, 2026)]
 check('Chapter VII standard wording from 1990 (>= 15% every year since 1993)', all(ys[str(y)]['ch7'] >= 15 for y in range(1993, 2026)), str(min(ch)))
-check('Women, civilians, sexual violence almost absent before 1999 (each <= 5% in eras 1 to 4)', all(S['eras'][i]['themes'][k] <= 5 for i in range(4) for k in ('women', 'civilians', 'sexual-violence')), str([[S['eras'][i]['themes'][k] for k in ('women', 'civilians', 'sexual-violence')] for i in range(4)]))
-check('Children: share before 1994 low (<= 10%)', all(S['eras'][i]['themes']['children'] <= 10 for i in range(4)), str([S['eras'][i]['themes']['children'] for i in range(4)]))
+# the 1990s civil wars changed the texts before the thematic agendas existed (checked on the raw texts)
+share = lambda a, b, pat: round(100 * sum(1 for n, y in years.items() if a <= y <= b and n in texts and re.search(pat, texts[n])) / sum(1 for n, y in years.items() if a <= y <= b and n in texts))
+h88, h92 = share(1988, 1991, r'\bhumanitarian\b'), share(1992, 2000, r'\bhumanitarian\b')
+check('"Humanitarian" jumps at the 1992 break (under 15% in 1988-91, over 35% in 1992-2000)', h88 < 15 and h92 > 35, f'{h88}% then {h92}%')
+check('Site shows the same humanitarian shares for eras 4 and 5', (S['eras'][3]['themes']['humanitarian'], S['eras'][4]['themes']['humanitarian']) == (h88, h92), str((S['eras'][3]['themes']['humanitarian'], S['eras'][4]['themes']['humanitarian'], h88, h92)))
+check('First resolution to condemn rape is 798 (1992), on Bosnia', min(n for n in texts if re.search(r'\brape\b', texts[n])) == 798 and 'rape of women' in texts[798])
+check('Women and sexual violence rare before 1992 (<= 2% in eras 1 to 4)', all(S['eras'][i]['themes'][k] <= 2 for i in range(4) for k in ('women', 'sexual-violence')), str([[S['eras'][i]['themes'][k] for k in ('women', 'sexual-violence')] for i in range(4)]))
 check('Africa about half since 2001', all(S['eras'][i]['reg'].get('Africa', 0) >= 45 for i in (5, 6, 7)), str([S['eras'][i]['reg'].get('Africa', 0) for i in (5, 6, 7)]))
 check('Europe almost gone since 2011 (<= 8%)', all(S['eras'][i]['reg'].get('Europe', 0) <= 8 for i in (6, 7)), str([S['eras'][i]['reg'].get('Europe', 0) for i in (6, 7)]))
 check('USSR cast most vetoes in the founding era', max(S['eras'][0]['vetoN'], key=S['eras'][0]['vetoN'].get) == 'RUSSIAN FEDERATION/USSR')
-check('US cast most vetoes 1975 to 1993', all(max(S['eras'][i]['vetoN'], key=S['eras'][i]['vetoN'].get) == 'UNITED STATES' for i in (2, 3)))
+check('US cast most vetoes 1975 to 1991', all(max(S['eras'][i]['vetoN'], key=S['eras'][i]['vetoN'].get) == 'UNITED STATES' for i in (2, 3)))
 check('Russia then China lead vetoes 2011 to 2021', sorted(S['eras'][6]['vetoN'], key=S['eras'][6]['vetoN'].get, reverse=True)[:2] == ['RUSSIAN FEDERATION/USSR', 'CHINA'])
 check('Peak unanimity era is 2001 to 2010', max(range(8), key=lambda i: S['eras'][i]['unan']) == 5, str([S['eras'][i]['unan'] for i in range(8)]))
 check('Aggression peaks in 1975 to 1987', max(range(8), key=lambda i: S['eras'][i]['flags']['aggression']) == 2)
-check('US and Russia agreement 1988-93 vs 2022-26', (S['agree']['US and Russia'][3], S['agree']['US and Russia'][7]) == (57, 8), str((S['agree']['US and Russia'][3], S['agree']['US and Russia'][7])))
+check('US and Russia agreement 1992-2000 vs 2022-26', (S['agree']['US and Russia'][4], S['agree']['US and Russia'][7]) == (53, 8), str((S['agree']['US and Russia'][4], S['agree']['US and Russia'][7])))
 # founding era places
 fe = [m['topic'].lower() for m in meta if int(m['year']) <= 1959]
 for place in ['palestin', 'india', 'indonesia', 'korea']:
