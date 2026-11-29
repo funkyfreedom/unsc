@@ -371,8 +371,9 @@ def tools_html():
         cells += f'<text x="{lx+i*cw+(cw-3)/2}" y="20" font-size="11" fill="{MUTED}" text-anchor="middle">{l[:4]}</text>'
     heat = f'<div class="mock"><svg viewBox="0 0 570 180" role="img" aria-label="Heat map: how often pairs of permanent members voted alike on contested votes, by era">{cells}<text x="{lx}" y="176" font-size="11" fill="{MUTED}">% of contested votes cast alike, by era (start year shown)</text></svg></div>'
     # 4. resolution page preview
-    r = BYN[242]
-    rp = f'''<div class="mock rp" role="img" aria-label="Preview of a resolution page: resolution 242 (1967)"><span class="rk">S/RES/242 (1967) · 1967-11-22</span><span class="rh">UN Security Council Resolution 242 (1967)</span><span class="rl">{e(r["topic"])}</span><span class="rb"><span class="badge grey">Unanimous</span> Yes 15 · No 0 · Abstained 0</span><span class="rc">Cited by {len(r["cited_by"])} later resolutions</span><span class="rt">Emphasizing the inadmissibility of the acquisition of territory by war and the need to work for a just and lasting peace in which every State in the area can live in security…</span></div>'''
+    r = BYN[1325]
+    t = r['text']; k = t.find('Urges Member States'); quote = t[k:k+150].rsplit(' ', 1)[0] if k >= 0 else ''
+    rp = f'''<div class="mock rp" role="img" aria-label="Preview of a resolution page: resolution 1325 (2000)"><span class="rk">S/RES/1325 (2000) · {r["date"]}</span><span class="rh">UN Security Council Resolution 1325 (2000)</span><span class="rl">{e(r["topic"])}</span><span class="rb"><span class="badge grey">Unanimous</span> Yes {r["yes"]} · No {r["no"]} · Abstained {r["abst"]}</span><span class="rc">Cited by {len(r["cited_by"])} later resolutions</span><span class="rt">{e(quote)}…</span></div>'''
     rows = [
         ('/search/', 'Super search', 'Search every word of every resolution', f'The full text of all {fmt(len(R))} resolutions, with filters.',
          [f'Find every Chapter VII resolution on Rwanda from 1992 to 2000 ({nrw} of them)', 'Filter by era, region, theme, Charter wording, vote and country', 'Search an exact phrase in quotes, like "all necessary means"'], search_ill),
@@ -427,8 +428,8 @@ def home():
 </div></div></section>'''
     body = f'''<section class="hero"><div><p class="kicker">An independent record</p><h1>80 years of the UN Security Council</h1>
 <p class="lede">Understanding the Security Council through its resolutions: patterns in themes, voting and language since 1946, drawn from every resolution, vote and veto. Every figure is counted from the documents.</p>
-<form class="search-hero" action="/search/" role="search"><label for="hq" class="sr">Search all resolutions</label><input id="hq" name="q" type="search" placeholder="Search all {fmt(len(R))} resolutions: Rwanda, sanctions, 242"><button>Search</button></form>
-<div class="chips"><a class="chip" href="/resolutions/242/">Resolution 242</a><a class="chip" href="/resolutions/1325/">1325 Women and peace</a><a class="chip" href="/resolutions/678/">678 Kuwait</a><a class="chip" href="/themes/the-veto/">Every veto</a></div></div>
+<form class="search-hero" action="/search/" role="search"><label for="hq" class="sr">Search all resolutions</label><input id="hq" name="q" type="search" placeholder="Search all {fmt(len(R))} resolutions: Rwanda, sanctions, ceasefire"><button>Search</button></form>
+<div class="chips"><a class="chip" href="/search/?region=Africa">Resolutions on Africa</a><a class="chip" href="/resolutions/1325/">1325 Women and peace</a><a class="chip" href="/resolutions/678/">678 Kuwait</a><a class="chip" href="/themes/the-veto/">Every veto</a></div></div>
 <div class="mini"><p class="meta" style="font-weight:700;color:var(--text);margin-bottom:6px">Resolutions per year, {FULL_YEARS[0]} to {LAST_FULL}</p><svg viewBox="0 0 560 240" role="img" aria-label="Resolutions per year, {FULL_YEARS[0]} to {LAST_FULL}: {Y[peak_y]['n']} in {peak_y}, {Y[LAST_FULL]['n']} in {LAST_FULL}">{mini}</svg><div class="lbl"><span>{FULL_YEARS[0]}</span><b>{Y[peak_y]['n']} in {peak_y}</b><b>{Y[LAST_FULL]['n']} in {LAST_FULL}</b></div><a class="reformcue" href="#reform"><span>New</span> Four ideas for reform <i aria-hidden="true">&darr;</i></a></div></section>
 {reform_band}
 {stats}
