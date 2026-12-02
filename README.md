@@ -52,6 +52,8 @@ npm run verify    # recount every figure from the raw files and compare with the
 
 The site lands in `dist/`. Serve it with any static host, or locally with `python3 -m http.server --directory dist`.
 
+The live site runs on Cloudflare Workers and publishes itself: every push to `main` starts a Cloudflare build that runs `npx wrangler deploy` and serves the committed `dist/` folder. So rebuild, commit `dist/`, push, and securitycouncilrecord.org updates. This repository is the single source of what is live.
+
 `npm run verify` should report 52 checks passed and 0 failed. It also lists one known gap in a source: the Sciences Po vote file has no row for resolution 2760 (2024, adopted unanimously), so the site shows 2024 as 65% unanimous where the full year is 67%. Security Council Report gives 65.2%.
 
 ### How the code is laid out
