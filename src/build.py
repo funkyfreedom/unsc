@@ -809,6 +809,8 @@ home(); eras_pages(); theme_pages(); votes_pages(); resolution_pages(); misc_pag
 # sitemap, robots
 sm = ''.join(f'<url><loc>{SITE}{p}</loc></url>' for p in pages)
 open(os.path.join(DIST, 'sitemap.xml'), 'w').write(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{sm}</urlset>')
+INDEXNOW_KEY = '77cc696b3e787935e0e540fe71d099ce'  # IndexNow key file at the site root (Bing, Yandex and others)
+open(os.path.join(DIST, f'{INDEXNOW_KEY}.txt'), 'w').write(INDEXNOW_KEY)
 open(os.path.join(DIST, 'robots.txt'), 'w').write(f'User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n')
 open(os.path.join(DIST, '_headers'), 'w').write('/assets/*\n  Cache-Control: public, max-age=604800\n/pagefind/*\n  Cache-Control: public, max-age=86400\n')
 json.dump(dict(opened=OPENED, era_labels=ERA_LABELS, eras=ES and [{k: v for k, v in x.items() if k != 'top'} for x in ES], years=Y, agree=AGREE, veto_total=VETO_TOTAL, agg_targets=AGG_TARGETS, breach=[r['n'] for r in BREACH]), open(os.path.join(BUILD, 'stats.json'), 'w'), default=str, indent=1)
