@@ -264,6 +264,7 @@ THEME_QUESTIONS = {
     'where-the-council-looks': [('Which regions has the Council focused on, era by era?', 'chart-africa-went'), ('Which 20 countries are most often the subject of a resolution?', 'chart-the-20-countries'), ('Why has Europe almost left the adopted texts?', 'chart-the-20-countries')],
 }
 TOOL_CAN = {}  # filled in tools_html(), reused on each tool's own page
+RESEARCH_CUE = '<p class="meta">See the tools at work: <a href="/research/">nine published reports checked against the record</a>.</p>'  # on tool and About pages, not in the menu
 
 def arrows(items, label):
     """A labelled list with red arrows. items: text, or (text, anchor or URL) to make it a link."""
@@ -524,7 +525,7 @@ def votes_pages():
     curnames = [CNAME_ANY(c) for c in D['current_members']]
     p5 = [x for x in curnames if x[1]]; e10 = [x for x in curnames if not x[1]]
     li = lambda xs: ', '.join(f'<a href="/votes/{s}/">{e(nm)}</a>' if s else e(nm) for nm, _, s in xs)
-    body = f'''<h1>UN Security Council members and votes</h1><p class="lede">How each of the {len(COUNTRIES)} countries that have sat on the Council voted, from {FULL_YEARS[0]} to {LAST_FULL}.</p>{qbox(TOOL_CAN['/votes/'], 'What you can do')}
+    body = f'''<h1>UN Security Council members and votes</h1><p class="lede">How each of the {len(COUNTRIES)} countries that have sat on the Council voted, from {FULL_YEARS[0]} to {LAST_FULL}.</p>{qbox(TOOL_CAN['/votes/'], 'What you can do')}{RESEARCH_CUE}
 <h2>Members in 2026</h2><p>The Council has fifteen members. <b>Permanent members</b> (with veto power): {li(p5)}. <b>Elected members</b>, chosen by the General Assembly for two-year terms: {li(e10)}. <span class="meta">Members voting on {D["current_as_of"]}.</span></p>
 {fig(agree_chart(), CAP_VOTES)}<p><a href="/themes/the-veto/">Every veto</a> &middot; <a href="/votes/drafts/">All failed and vetoed drafts</a> &middot; <a href="/themes/unity-and-division/">Unity and division</a></p>
 <h2>All members</h2><p class="meta">Years with at least one recorded vote. Abstentions on adopted resolutions; no votes on adopted and failed drafts; vetoes are no votes by a permanent member on a vetoed draft.</p>
@@ -533,7 +534,7 @@ def votes_pages():
     # drafts
     dr = ''.join(f'<tr><td class="num">{d["date"]}</td><td>{e(d["symbol"])}</td><td>{e(d["title"][:150])}</td><td>{"Vetoed by " + e(", ".join(d["vetoed_by"])) if d["outcome"] == "vetoed" else "Not enough votes"}</td><td class="num">{d["yes"]}-{d["no"]}-{d["abst"]}</td></tr>' for d in sorted(DRAFTS, key=lambda d: d['date'], reverse=True))
     write('/votes/drafts/', page('/votes/drafts/', 'Every failed and vetoed Security Council draft since 1946', f'All {len(DRAFTS)} UN Security Council drafts that were vetoed ({TOTAL_VETOED}) or failed for lack of votes ({TOTAL_FAILED}) since 1946.',
-                                 f'<h1>Failed and vetoed drafts</h1><p class="lede">{len(DRAFTS)} drafts put to the vote and not adopted since 1946: {TOTAL_VETOED} vetoed, {TOTAL_FAILED} without enough votes.</p><div class="tw" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th>Date</th><th>Document</th><th>Subject</th><th>Outcome</th><th class="num">Vote</th></tr></thead><tbody>{dr}</tbody></table></div>', wide=True, crumbs=[('/', 'Home'), ('/votes/', 'Votes'), (None, 'Drafts')]))
+                                 f'<h1>Failed and vetoed drafts</h1><p class="lede">{len(DRAFTS)} drafts put to the vote and not adopted since 1946: {TOTAL_VETOED} vetoed, {TOTAL_FAILED} without enough votes.</p>{RESEARCH_CUE}<div class="tw" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th>Date</th><th>Document</th><th>Subject</th><th>Outcome</th><th class="num">Vote</th></tr></thead><tbody>{dr}</tbody></table></div>', wide=True, crumbs=[('/', 'Home'), ('/votes/', 'Votes'), (None, 'Drafts')]))
     for c in COUNTRIES:
         key = c['key']
         notyes = [(r, r['member_votes'][key]) for r in R if r['member_votes'].get(key) in ('A', 'N', 'NV')]
@@ -631,7 +632,7 @@ def resolution_pages():
                                          f'<h1>Resolutions of {y}</h1><p class="lede">{len(rs)} resolutions{f", {Y[y][chr(117)]}% unanimous" if Y[y]["u"] is not None else ""}. {era_link(rs[0]["era"])}.</p><ul class="plain">{lst}</ul>', crumbs=[('/', 'Home'), ('/resolutions/', 'Resolutions'), (None, str(y))]))
         yl += f'<a href="/resolutions/year/{y}/">{y}</a> <span class="meta">{len(rs)}</span> '
     write('/resolutions/', page('/resolutions/', 'All UN Security Council resolutions since 1946', f'Browse all {fmt(len(R))} UN Security Council resolutions from 1946 to 2026 by year, each with its full text, how the members voted and the resolutions it cites.',
-                                f'<h1>All resolutions</h1><p class="lede">{fmt(len(R))} resolutions, from resolution 1 on 25 January 1946 to resolution {len(R)} in {years[-1]}. Pick a year, or <a href="/search/">search the full text</a>.</p>{qbox(TOOL_CAN['/resolutions/'], 'What you can do')}<div class="yearnav">{yl}</div>'))
+                                f'<h1>All resolutions</h1><p class="lede">{fmt(len(R))} resolutions, from resolution 1 on 25 January 1946 to resolution {len(R)} in {years[-1]}. Pick a year, or <a href="/search/">search the full text</a>.</p>{qbox(TOOL_CAN['/resolutions/'], 'What you can do')}{RESEARCH_CUE}<div class="yearnav">{yl}</div>'))
 
 # ------------- REFORM IDEAS (draft) -------------
 CONFLICT_CASES = [  # vetoed drafts on a situation the vetoing member was directly involved in (hand-checked)
@@ -744,14 +745,14 @@ def misc_pages():
     write('/search/', page('/search/', 'Search all Security Council resolutions', f'Search the full text of all {fmt(len(R))} UN Security Council resolutions since 1946, and filter by era, region, theme, Charter wording, vote and country.',
                            f'''<h1>Super search</h1><p class="lede">Search the full text of every resolution. Narrow by era, region, theme, Charter wording and vote.</p>
 <form class="search-hero" id="sform" role="search"><label for="q" class="sr">Search</label><input id="q" class="q" type="search" placeholder="Words or a phrase in quotes" autocomplete="off"><button>Search</button></form>
-{qbox(TOOL_CAN['/search/'], 'What you can do')}<div class="sgrid"><aside class="facets" id="facets" aria-label="Filters"></aside><div><div class="count" id="count" aria-live="polite"></div><div id="latest"><h2 style="margin-top:0;font-size:22px">Latest resolutions</h2><div class="results">{LATEST}</div><p><a href="/resolutions/">All resolutions by year</a></p></div><div class="results" id="results"></div><p><button class="btn light" id="more" hidden>More results</button></p></div></div>
+{qbox(TOOL_CAN['/search/'], 'What you can do')}{RESEARCH_CUE}<div class="sgrid"><aside class="facets" id="facets" aria-label="Filters"></aside><div><div class="count" id="count" aria-live="polite"></div><div id="latest"><h2 style="margin-top:0;font-size:22px">Latest resolutions</h2><div class="results">{LATEST}</div><p><a href="/resolutions/">All resolutions by year</a></p></div><div class="results" id="results"></div><p><button class="btn light" id="more" hidden>More results</button></p></div></div>
 <script src="/assets/search.js?v={ASSET_V}" type="module"></script>''', wide=True, index=True))
     presets = ['aggression', 'breach of the peace', 'threat to the peace', 'Chapter VII', 'sovereignty', 'self-determination', 'terrorism', 'climate change', 'sexual violence', 'apartheid', 'humanitarian', 'all necessary means']
     chips = ''.join(f'<button type="button" class="chip" data-q="{e(p)}">{e(p)}</button>' for p in presets)
     write('/language/', page('/language/', 'Language lab: how the Security Council\'s words changed', 'Type any word or phrase and see how often UN Security Council resolutions used it, year by year since 1946.',
                              f'''<h1>Language lab</h1><p class="lede">Type a word or a phrase and see the share of resolutions using it each year since 1946.</p>
 <form class="search-hero" id="lform"><label for="lq" class="sr">Word or phrase</label><input id="lq" class="q" type="search" placeholder="e.g. aggression" autocomplete="off"><button>Show</button></form>
-{qbox(TOOL_CAN['/language/'], 'What you can do')}<div class="chips">{chips}</div>
+{qbox(TOOL_CAN['/language/'], 'What you can do')}{RESEARCH_CUE}<div class="chips">{chips}</div>
 <figure id="lchart" aria-live="polite"></figure><div id="llist"></div>
 <p class="note">How it works: the lab counts resolutions whose text matches the word (and related forms, so "sanction" also finds "sanctions"). Put a phrase in quotes for an exact match. Shares are of all resolutions adopted that year.</p>
 <script src="/assets/lab.js?v={ASSET_V}" type="module"></script>'''))
@@ -804,7 +805,8 @@ def misc_pages():
 <h2>How it decides</h2><p>A resolution needs nine votes in favour and no veto from a permanent member. <a href="/themes/the-veto/">What veto power is, and every veto since 1946</a>.</p>
 <h2>What it can do</h2><p>Under Chapter VI of the Charter the Council recommends ways to settle disputes peacefully. Under Chapter VII, once it determines a "threat to the peace, breach of the peace, or act of aggression" (Article 39), it can impose binding measures: sanctions, arms embargoes, peace operations, tribunals, and the use of force by member states. <a href="/themes/language-of-threat/">How the Council used those three words</a> and <a href="/themes/from-advising-to-ordering/">how Chapter VII became routine</a>.</p>
 <h2>In numbers</h2><div class="stats"><div><b>{fmt(len(R))}</b><span>resolutions adopted, 1946 to 2026</span></div><div class="red"><b>{TOTAL_VETOED}</b><span>drafts vetoed</span></div><div><b>{Y[LAST_FULL]["n"]}</b><span>resolutions in {LAST_FULL}</span></div><div><b>{Y[LAST_FULL]["u"]}%</b><span>adopted unanimously in {LAST_FULL}</span></div></div>
-<p>Official information: the <a href="https://main.un.org/securitycouncil/en">Security Council website</a>.</p>'''
+<p>Official information: the <a href="https://main.un.org/securitycouncil/en">Security Council website</a>.</p>
+{RESEARCH_CUE}'''
     write('/about/security-council/', page('/about/security-council/', 'What is the UN Security Council? Members, veto and powers', 'What the UN Security Council is: its 15 members, the five permanent members and veto power, how it decides, and what Chapter VII allows.', expl, crumbs=[('/', 'Home'), ('/about/', 'About'), (None, 'What is the Security Council?')]))
     write('/about/', page('/about/', 'About Security Council Record: who made it, why and how', 'Who made Security Council Record, the questions behind it, how it was built with Claude, its sources and how to reuse it.', about))
     open(os.path.join(DIST, '404.html'), 'w').write(page('/404', 'Page not found', 'Page not found.', '<h1>Page not found</h1><p>Try the <a href="/search/">search</a> or the <a href="/resolutions/">list of resolutions</a>.</p>', index=False))
