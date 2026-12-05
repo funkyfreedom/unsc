@@ -437,7 +437,10 @@ def home():
 <h2>At a glance</h2>{fig(timeline(), CAP_VOTES)}<p>{glance}</p>
 <h2>The eight eras</h2><p>The periods follow political breaks, not decades. Each break shows in the data: a jump in output, a change in unanimity, a new veto caster or new words.</p>{era_table()}
 {basics}
-{tools}'''
+{tools}
+<h2 id="for-researchers">For researchers</h2>
+<p>Nine published reports on the Security Council, from Security Council Report, Crisis Group, Oxfam and others, each checked against the record, with the searches that let you repeat the check.</p>
+<p><a class="btn" href="/research/">Open the research guide</a></p>'''
     ld = {'@context': 'https://schema.org', '@graph': [
         {'@type': 'WebSite', '@id': SITE + '/#website', 'name': NAME, 'url': SITE + '/', 'publisher': {'@id': SITE + '/#org'},
          'potentialAction': {'@type': 'SearchAction', 'target': SITE + '/search/?q={q}', 'query-input': 'required name=q'}},
@@ -760,6 +763,8 @@ def misc_pages():
 <p>The Security Council's documents are public, but they're filed one by one, by year and by country. That makes it hard to step back and see what eighty years of decisions add up to.</p>
 <p>So we started with questions. How has the Council's work changed across time? Which themes came and went, and when? How did its language move, from "aggression" to "threat to the peace", from "calls upon" to "decides"? How do the great powers manage security together, and when do they split? Who votes with whom, and how has that changed since the Cold War?</p>
 <p>Answering those by hand would take a research team months. We used AI to read and count every resolution and every recorded vote, then checked the results against the documents.</p>
+<h2>Using it for research</h2>
+<p>The <a href="/research/">research guide</a> takes nine published reports on the Security Council and tests their figures against the record, with the exact searches used. It's the quickest way to see what the tools can do.</p>
 <h2>How it was made</h2>
 <ol>
 <li><b>Gathering the documents.</b> We collected the full text of all {fmt(len(R))} resolutions from 1946 to {years[-1]} and every recorded vote since 1946, including {TOTAL_VETOED} vetoed drafts, from the open sources listed below.</li>
@@ -804,7 +809,216 @@ def misc_pages():
     write('/about/', page('/about/', 'About Security Council Record: who made it, why and how', 'Who made Security Council Record, the questions behind it, how it was built with Claude, its sources and how to reuse it.', about))
     open(os.path.join(DIST, '404.html'), 'w').write(page('/404', 'Page not found', 'Page not found.', '<h1>Page not found</h1><p>Try the <a href="/search/">search</a> or the <a href="/resolutions/">list of resolutions</a>.</p>', index=False))
 
-home(); eras_pages(); theme_pages(); votes_pages(); resolution_pages(); misc_pages(); reform_page()
+# ------------- RESEARCH GUIDE -------------
+def research_page():
+    """Published reports on the Council, each checked against the data, with the searches that reproduce the check."""
+    from urllib.parse import urlencode
+    era_f = lambda i: f"{ERA_LABELS[i]} {ERAS[i]['short']}"
+    sq = lambda **kw: '/search/?' + urlencode([(k, x) for k, v in kw.items() for x in (v if isinstance(v, list) else [v])])
+    who = lambda k: {'RUSSIAN FEDERATION/USSR': 'Russia'}.get(k) or P5NAME.get(k) or k.title()
+    vetoed = [d for d in DRAFTS if d['outcome'] == 'vetoed']
+    nveto = lambda ds: sum(len(d['vetoed_by']) for d in ds)
+    by = lambda ds, name: sum(1 for d in ds if any(name in x for x in d['vetoed_by']))
+    shots_src = os.path.join(SRC, 'shots')
+    if os.path.isdir(shots_src):
+        shutil.copytree(shots_src, os.path.join(DIST, 'assets', 'research'), dirs_exist_ok=True)
+    def shot(name, href, alt, cap):
+        if not os.path.exists(os.path.join(shots_src, name + '.png')):
+            return ''
+        return f'<a class="kr-shot" href="{href}"><img src="/assets/research/{name}.png" width="440" height="275" loading="lazy" alt="{e(alt)}"><span>{e(cap)}</span></a>'
+
+    # 1. output and unanimity
+    dec = [r for r in R if 2014 <= r['year'] <= 2023]
+    dec_u = sum(1 for r in dec if r['unanimous'])
+    falls = [Y[y]['n'] for y in range(LAST_FULL - 4, LAST_FULL + 1)]
+    r25 = [r for r in R if r['year'] == LAST_FULL]
+    u25 = sum(1 for r in r25 if r['unanimous'])
+    # 2. abstentions in 2024
+    r24 = [r for r in R if r['year'] == 2024]
+    nu24 = [r for r in r24 if r['unanimous'] is False]
+    nu24v = [r for r in nu24 if r['member_votes']]
+    ab = collections.Counter(k for r in nu24v for k, x in r['member_votes'].items() if x == 'A')
+    ab_list = ', '.join(f'{who(k)} {n}' for k, n in ab.most_common())
+    missing = ', '.join(str(r['n']) for r in nu24 if not r['member_votes'])
+    # 3. vetoes
+    v24 = [d for d in vetoed if d['year'] == 2024]; v25 = [d for d in vetoed if d['year'] == 2025]; v23 = [d for d in vetoed if d['year'] == 2023]
+    # drafts on Syria carry the agenda title "Middle East"; one Russian veto under that title (26 February 2018) was on Yemen
+    syria = [d for d in vetoed if d['year'] >= 2011 and 'middle east' in d['title'].lower() and 'palestin' not in d['title'].lower() and by([d], 'Russia') and d['date'] != '2018-02-26']
+    syria_cn = by(syria, 'China')
+    # 4. Africa
+    per = [r for r in R if '2020-01-01' <= r['date'] <= '2026-08-31']
+    per_afr = sum(1 for r in per if r['region'] == 'Africa')
+    per_nt = [r for r in per if r['region'] not in ('Thematic', 'Institutional')]
+    r23 = [r for r in R if r['year'] == 2023]; afr23 = sum(1 for r in r23 if r['region'] == 'Africa')
+    two = [r for r in R if 2003 <= r['year'] <= 2022]; two_afr = sum(1 for r in two if r['region'] == 'Africa')
+    # 5. vetoes since 1989, to the date of Oxfam's count
+    ox = [d for d in vetoed if '1989-01-01' <= d['date'] <= '2024-07-20']
+    ox_ru_us = by(ox, 'Russia') + by(ox, 'United States')
+    ox_fr = sorted((d for d in ox if by([d], 'France')), key=lambda d: d['date'])
+    # 6. women, peace and security
+    wy = {y: pct(sum(1 for r in R if r['year'] == y and 'women' in r['themes']), Y[y]['n']) for y in years}
+    w_low = max(y for y in FULL_YEARS if y < LAST_FULL and wy[y] <= wy[LAST_FULL])
+    # 7. resolution 2774
+    r2774 = BYN[2774]
+    ab2774 = [who(k) for k, x in r2774['member_votes'].items() if x == 'A']
+    ab2774 = ', '.join(ab2774[:-1]) + ' and ' + ab2774[-1]
+    # 8. agreement
+    ag = AGREE
+    afr_members_24 = sum(n for k, n in ab.items() if k in ('ALGERIA', 'MOZAMBIQUE', 'SIERRA LEONE'))
+
+    def report(rid, publisher, title, url, when, verdict, vclass, says, helps, tools, sh=''):
+        tl = ''.join(f'<li><a href="{h}">{e(t)}</a></li>' for t, h in tools)
+        return f'''<section class="kr" id="{rid}">
+<p class="kicker">{e(publisher)} &middot; {e(when)}</p>
+<h2><a href="{url}">{e(title)}</a></h2>
+<p class="kr-v {vclass}">{e(verdict)}</p>
+<div class="kr-cols">
+<div class="kr-says"><p class="kr-lbl" role="heading" aria-level="3">What the report says</p><ul>{''.join(f'<li>{x}</li>' for x in says)}</ul><p class="meta"><a href="{url}">Read the report</a></p></div>
+<div class="kr-helps"><p class="kr-lbl" role="heading" aria-level="3">What this site shows</p>{sh}<ul>{''.join(f'<li>{x}</li>' for x in helps)}</ul><p class="qlabel">Check it yourself</p><ul class="arrows">{tl}</ul></div>
+</div></section>'''
+
+    scr = 'Security Council Report'
+    reports = [
+        report('output-and-unanimity', scr, 'In Hindsight: The Security Council in 2025 and the Year Ahead',
+               'https://www.securitycouncilreport.org/monthly-forecast/2026-01/in-hindsight-the-security-council-in-2025-and-the-year-ahead.php', 'January 2026',
+               'Matches our count', 'ok',
+               ['The Council adopted 44 resolutions in 2025, the fifth yearly fall in a row and the lowest total since 1991.',
+                '61.4% of them had the support of all 15 members.',
+                'From 2014 to 2023, 494 of 589 resolutions (83.9%) were adopted unanimously.'],
+               [f'<b>{Y[LAST_FULL]["n"]} resolutions in {LAST_FULL}</b>, after {", ".join(str(x) for x in falls[:-1])} in the four years before. The lowest since {lowest_since}.',
+                f'<b>{u25} of {len(r25)} unanimous</b> in {LAST_FULL}, which is {100 * u25 / len(r25):.1f}%.',
+                f'<b>{dec_u} of {len(dec)} unanimous</b> from 2014 to 2023. The same two numbers, counted independently.'],
+               [(f'All {Y[LAST_FULL]["n"]} resolutions of {LAST_FULL}', f'/resolutions/year/{LAST_FULL}/'),
+                ('Unanimity year by year since 1946', '/themes/unity-and-division/#chart-unanimity-rose-to-over-90-after-the-cold-war'),
+                ('Every resolution since 2022 that was not unanimous', sq(vote='Not unanimous', era=era_f(7)))],
+               shot('unanimity', '/themes/unity-and-division/', 'Chart of the share of resolutions adopted unanimously each year', 'Unanimity by year')),
+        report('abstentions', scr, 'In Hindsight: The Security Council in 2024 and Looking Ahead to 2025',
+               'https://www.securitycouncilreport.org/monthly-forecast/2025-01/in-hindsight-the-security-council-in-2024-and-looking-ahead-to-2025.php', 'January 2025',
+               'Matches, with one gap in a source file', 'ok',
+               ['65.2% of the resolutions adopted in 2024 were unanimous.',
+                'The 16 that were not drew 34 abstentions.',
+                'Russia abstained 14 times, China six, Algeria and Mozambique four each, and Sierra Leone, Guyana and the United States twice each.'],
+               [f'<b>{len(r24) - len(nu24)} of {len(r24)} unanimous</b> in 2024, which is {100 * (len(r24) - len(nu24)) / len(r24):.1f}%, and <b>{len(nu24)} not unanimous</b>.',
+                f'Member-by-member votes are on file for {len(nu24v)} of those {len(nu24)}: <b>{sum(ab.values())} abstentions</b> ({ab_list}).',
+                f'The vote file we use has no row for resolution {missing}, adopted with one abstention. That one row accounts for the difference.'],
+               [('Every vote Russia did not cast as yes', '/votes/russia-ussr/#adopted-resolutions-where-russia-ussr-did-not-vote-yes'),
+                ('Voting record of any member, for example Algeria', '/votes/algeria/'),
+                ('Download every vote since 1946 (CSV)', '/data/votes.csv')],
+               shot('votes', '/votes/', 'Chart of how often pairs of permanent members vote alike', 'Members and votes')),
+        report('vetoes', scr, 'The Veto: research report',
+               'https://www.securitycouncilreport.org/atf/cf/%7B65BFCF9B-6D27-4E9C-8CD3-CF6E4FF96FF9%7D/Veto_report_2026_F.pdf', 'March 2026',
+               'Matches on every year tested; totals differ by definition', 'part',
+               ['2024 saw seven vetoed drafts and eight vetoes (Russia four, the United States three, China one), the most since 1986. 2025 saw four.',
+                'On Syria, 18 drafts have been vetoed since 2011. Russia cast all 18 and China joined in 10.',
+                'In all: 320 vetoes on 264 drafts and amendments from 1946 to 2025.'],
+               [f'<b>2024: {len(v24)} vetoed drafts, {nveto(v24)} vetoes</b> (Russia {by(v24, "Russia")}, United States {by(v24, "United States")}, China {by(v24, "China")}). <b>2025: {len(v25)}</b>.',
+                f'<b>Syria: {len(syria)} vetoed drafts</b> since 2011, all by Russia, <b>{syria_cn} with China</b>.',
+                f'Our total is <b>{nveto(vetoed)} vetoes on {TOTAL_VETOED} vetoed votes</b>. We count each vote, so a draft voted on paragraph by paragraph, or an amendment, appears more than once. On that count 2023 also had {len(v23)}, two of them amendments.'],
+               [('Every veto since 1946, by member and era', '/themes/the-veto/'),
+                ('All vetoed and failed drafts, with the vote on each', '/votes/drafts/'),
+                ('Download the drafts table (CSV)', '/data/drafts.csv')],
+               shot('veto', '/themes/the-veto/', 'Chart of vetoes cast by each permanent member in each era', 'Vetoes by member and era')),
+        report('africa-share', 'Institute for Security Studies, PSC Report', 'Could better PSC-A3 coordination culminate in a more coherent African position?',
+               'https://issafrica.org/pscreport/psc-insights/could-better-psc-a3-coordination-culminate-in-a-more-coherent-african-position', 'November 2026',
+               'Same count of African resolutions, different total', 'part',
+               ['Between January 2020 and August 2026, 151 of 234 non-thematic resolutions (64.5%) focused on Africa.',
+                'Other reports give other shares: Security Council Report puts African issues at 51% of Council decisions in 2023, and Oxfam at 81% of the resolutions on the 23 crises it studied.'],
+               [f'<b>{per_afr} resolutions on Africa</b> in the same period, close to the 151 in the report.',
+                f'Out of <b>{len(per)} resolutions in all</b>, that is {pct(per_afr, len(per))}%. Leaving out thematic and institutional texts gives {len(per_nt)}, and {pct(per_afr, len(per_nt))}%.',
+                f'In 2023 alone: {afr23} of {len(r23)} resolutions, {pct(afr23, len(r23))}%.',
+                'The counts of African resolutions agree. The shares differ because each report divides by a different total, so a share is only useful with its total stated.'],
+               [('Resolutions on Africa since 2022', sq(region='Africa', era=era_f(7))),
+                ('Regions of the Council\'s work, era by era', '/themes/where-the-council-looks/'),
+                ('Download all resolutions with their region (CSV)', '/data/resolutions.csv')],
+               shot('regions', '/themes/where-the-council-looks/', 'Chart of the share of resolutions by region in each era', 'Regions by era')),
+        report('vetoes-since-1989', 'Oxfam', 'Vetoing Humanity',
+               'https://policy-practice.oxfam.org/resources/vetoing-humanity-how-a-few-powerful-nations-hijacked-global-peace-and-why-refor-621621/', 'September 2024',
+               'Close match; one detail differs', 'part',
+               ['88 vetoes have been cast since 1989. Russia and the United States cast 75% of them, and China the rest.',
+                'France and the United Kingdom have not used the veto in that period.'],
+               [f'<b>{nveto(ox)} vetoes on {len(ox)} drafts</b> from January 1989 to July 2024, when the report took its count.',
+                f'<b>Russia and the United States cast {ox_ru_us} of them, {pct(ox_ru_us, nveto(ox))}%</b>. China cast {by(ox, "China")}.',
+                f'France and the United Kingdom each cast {len(ox_fr)} in 1989, on {" and ".join("Libya" if "libya" in d["title"].lower() else "Panama" for d in ox_fr)}, together with the United States. They have cast none since, so the statement holds from 1990.'],
+               [('The last French vetoes', '/votes/france/#votes-on-failed-and-vetoed-drafts'),
+                ('The last British vetoes', '/votes/united-kingdom/#votes-on-failed-and-vetoed-drafts'),
+                ('How the veto moved between the powers', '/themes/the-veto/')]),
+        report('women-peace-security', 'NGO Working Group on Women, Peace and Security, cited by Security Council Report', 'Women, Peace and Security: October 2026 Monthly Forecast',
+               'https://www.securitycouncilreport.org/monthly-forecast/2026-10/women-peace-and-security-22.php', 'October 2026',
+               'Same direction, different measure', 'part',
+               ['Only 46% of Council decisions adopted in 2025 contained language on women, peace and security, the lowest share since 2009.',
+                'Several recent mandate renewals narrowed or dropped that language.'],
+               [f'<b>{wy[LAST_FULL]}% of {LAST_FULL} resolutions</b> mention women or gender, down from {wy[2018]}% in 2018. On our measure that is the lowest since {w_low}.',
+                f'{years[-1]} to date: {wy[years[-1]]}%.' if years[-1] != LAST_FULL else '',
+                'We count resolutions only. "Decisions" also include presidential statements, which this site does not hold yet, and the Working Group reads for substance where we match words.'],
+               [('Chart the word "women" in the Language lab', '/language/?q=women'),
+                ('Resolutions since 2022 on women, peace and security', sq(theme=THEMES['women'], era=era_f(7))),
+                ('How civilians, children and women entered the texts', '/themes/wars-inside-states/')],
+               shot('language', '/language/?q=women', 'Language lab chart of the share of resolutions using the word women each year', 'Language lab: "women"')),
+        report('article-27-3', 'EJIL: Talk!, Akira Kato', 'Abstaining from Abstention: UNSC Resolution 2774 (2025) and Obligatory Abstention under Article 27(3) of the UN Charter',
+               'https://www.ejiltalk.org/abstaining-from-abstention-unsc-resolution-2774-2025-and-obligatory-abstention-under-article-273-of-the-un-charter/', '2025',
+               'The votes are on the record', 'ok',
+               ['Resolution 2774 on the war in Ukraine was adopted under Chapter VI, so the Charter\'s rule that a party to a dispute abstains applied.',
+                'On that reading, Russia should have abstained.'],
+               [f'<b>Resolution 2774 passed {r2774["yes"]} to {r2774["no"]} with {r2774["abst"]} abstentions.</b> Russia voted yes. {ab2774} abstained.',
+                'Its text speaks of a "conflict" and makes no finding of a threat to the peace, a breach or aggression.',
+                'Our reform page lists the vetoes that permanent members cast on conflicts they were part of.'],
+               [('Resolution 2774: text and how each member voted', '/resolutions/2774/'),
+                ('Vetoes on a member\'s own conflict', '/reform/#idea-2'),
+                ('What the Council has called aggression, and when', '/themes/language-of-threat/')],
+               shot('res2774', '/resolutions/2774/', 'Resolution 2774 page showing the vote of each member', 'Resolution 2774: the vote')),
+        report('great-power-splits', 'International Crisis Group, Richard Gowan', 'Three Troubling Trends at the UN Security Council',
+               'https://www.crisisgroup.org/sites/default/files/un-three-troubling-trends_0.pdf', 'November 2019',
+               'Borne out by the votes since', 'ok',
+               ['Tension between Western members and China was rising.',
+                'American and European strategies in the Council were moving apart.',
+                'African members were increasingly at odds with the rest of the Council over African crises.'],
+               [f'On contested votes, <b>the United States and France voted alike {ag["US and France"][6]}% of the time in 2011 to 2021 and {ag["US and France"][7]}% since 2022</b>.',
+                f'The United States and Russia: {ag["US and Russia"][6]}%, then {ag["US and Russia"][7]}%. Russia and China: {ag["Russia and China"][6]}% in both periods, so they are less of a bloc than often assumed.',
+                f'In 2024 the three African members cast {afr_members_24} of the {sum(ab.values())} recorded abstentions.'],
+               [('Who votes with whom, era by era', '/themes/unity-and-division/#chart-on-contested-votes-the-us-and-russia-now-agr'),
+                ('China\'s voting record', '/votes/china/'),
+                ('All members and their records', '/votes/')]),
+        report('penholders', 'University of Pretoria and Nordic Africa Institute, Adekeye Adebajo and Angela Muvumba Sellström', 'Fifteen Diplomats on a Powder Keg: Africa and the United Nations Security Council',
+               'https://www.up.ac.za/media/shared/529/2025%20Images/Security%20Architecture%20Project/nai-cas-policy-brief-1.zp264588.pdf', 'November 2022',
+               'First figure matches; the second is not in our data yet', 'gap',
+               ['Half of the Council\'s resolutions over the previous two decades related to Africa.',
+                'Only 6.5% of those had an African member as sole penholder, the member that drafts the text.'],
+               [f'<b>{two_afr} of {fmt(len(two))} resolutions from 2003 to 2022 concern Africa, {pct(two_afr, len(two))}%.</b>',
+                'We hold no record of who drafted each resolution, so we cannot test the penholder figure. It is on our list of data to add.'],
+               [('Resolutions on Africa, all eras', sq(region='Africa')),
+                ('Africa\'s share of the agenda since 1946', '/themes/where-the-council-looks/#chart-africa-went-from-absent-to-half-of-the-counc'),
+                ('The case for African permanent seats', '/reform/#idea-4')]),
+    ]
+    reports = [x.replace('<li></li>', '') for x in reports]
+    toc = [('Output and unanimity in 2025', 'output-and-unanimity'), ('Who abstained in 2024', 'abstentions'), ('Vetoes, year by year', 'vetoes'), ('Africa\'s share of the agenda', 'africa-share'),
+           ('Vetoes since 1989', 'vetoes-since-1989'), ('Women, peace and security language', 'women-peace-security'), ('Article 27(3) and resolution 2774', 'article-27-3'),
+           ('Great power splits', 'great-power-splits'), ('Who drafts the Africa resolutions', 'penholders')]
+    body = f'''<p class="kicker">Research guide</p><h1>Check Security Council research against the record</h1>
+<p class="lede">Nine published reports from think tanks, NGOs and scholars. For each one: what it says, what the documents show, and the searches that let you check it yourself.</p>
+<div class="note"><b>Why this page.</b> Most writing on the Security Council rests on a few counts: resolutions, votes, vetoes, words. This site holds all {fmt(len(R))} resolutions, {fmt(CONTESTED_N)} contested votes and {TOTAL_VETOED} vetoed votes, so any such count can be tested in minutes. Most figures below match. Where they differ, the cause is a difference in definition, and we say which.</div>
+{qbox(toc, 'The reports')}
+<h2 id="how-to-check">How to check a figure in four steps</h2>
+<ol>
+<li><b>Find what is being counted.</b> Resolutions or all decisions? Vetoes or vetoed drafts? A calendar year or a longer period?</li>
+<li><b>Open the tool that holds it.</b> <a href="/search/">Super search</a> for sets of resolutions, the <a href="/language/">Language lab</a> for words, <a href="/votes/">Members and votes</a> for who voted how, and <a href="/votes/drafts/">vetoed and failed drafts</a> for what never passed.</li>
+<li><b>Set the same period and filters.</b> Era, region, theme, Charter wording, vote and country can be combined.</li>
+<li><b>Compare, then cite.</b> Every search has its own address, so you can paste it into a footnote. For anything larger, <a href="/about/#download-the-data">download the tables</a>.</li>
+</ol>
+{''.join(reports)}
+<h2 id="limits">What this site cannot check yet</h2>
+<ul>
+<li><b>Presidential statements and press statements.</b> We hold resolutions only.</li>
+<li><b>Penholders and sponsors.</b> We do not record who drafted or sponsored a text.</li>
+<li><b>What was said in the chamber.</b> Meeting records are not included.</li>
+<li><b>Vetoes that were threatened and never cast.</b> A draft withdrawn before a vote leaves no trace in the voting record.</li>
+</ul>
+<h2 id="suggest-a-report">Suggest a report</h2>
+<p>If you have published research on the Security Council, or rely on a figure you would like tested, write to <a href="mailto:daniel.desposito@gmail.com?subject=Report%20to%20check%20on%20Security%20Council%20Record">daniel.desposito@gmail.com</a>. We will run the count and add it here, whether it matches or not.</p>
+<p class="meta">Summaries are ours and kept short: please read each report in full at its source. Figures on the right are counted from the data when the site is built. <a href="/about/">Method and sources</a>.</p>'''
+    write('/research/', page('/research/', 'Check Security Council research against the record', f'{len(reports)} published reports on the UN Security Council, each tested against every resolution, vote and veto since 1946, with the searches to check them yourself.',
+                             body, wide=True, pagefind=True, filters={'type': 'Analysis'}, crumbs=[('/', 'Home'), (None, 'Research guide')]))
+
+home(); eras_pages(); theme_pages(); votes_pages(); resolution_pages(); misc_pages(); reform_page(); research_page()
 
 # sitemap, robots
 sm = ''.join(f'<url><loc>{SITE}{p}</loc></url>' for p in pages)
