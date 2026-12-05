@@ -148,6 +148,21 @@ body{overflow-x:clip}
 .frows{border-top:2px solid var(--text)}.frows a{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;padding:18px 0;border-bottom:1px solid var(--rule);color:var(--text)}.frows a:hover{background:var(--band)}.frows .no{font-weight:800;font-size:15px;color:var(--red-ink)}.frows .no.o{color:var(--red-ink)}.frows b{display:block;font-size:19px;font-weight:700;margin-bottom:3px}.frows span span{color:#4a4944;font-size:15.5px;line-height:1.5}
 .callout{background:#fcebe3;color:#97391a;border-radius:8px;padding:14px 16px;font-size:15px;font-weight:600;margin-top:16px}.callout a{color:#97391a;border-color:#e8b39e}
 @media (max-width:760px){.stats{grid-template-columns:1fr 1fr;gap:18px}.hero h1{font-size:36px}.split{grid-template-columns:1fr;gap:20px}.stats b{font-size:30px}}
+.kr{border-top:2px solid var(--text);margin-top:44px;padding-top:18px}
+.kr h2{margin:2px 0 8px;font-size:24px;line-height:1.25}
+.kr-v{display:inline-block;margin:0 0 6px;padding:3px 10px;border-radius:999px;font-size:13.5px;font-weight:600;border:1px solid var(--rule);background:var(--band)}
+.kr-v.ok{background:#eaf2fc;border-color:#c9dcf3;color:var(--blue-ink)}
+.kr-v.gap{background:#fdeeee;border-color:#f3c9c9;color:var(--red-ink)}
+.kr-cols{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:10px}
+.kr-lbl{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 0 8px}
+.kr-cols ul{margin:0 0 12px;padding-left:20px}.kr-cols li{margin:0 0 8px}
+.kr-helps{border-left:3px solid var(--blue);padding-left:22px}
+.kr-shot{float:right;width:200px;margin:2px 0 10px 18px;border:1px solid var(--rule);border-radius:6px;overflow:hidden;background:#fff;font-size:12.5px;color:var(--muted);text-align:center}
+.kr-shot:hover{border-color:var(--blue)}
+.kr-shot img{display:block;width:100%;height:auto;border-bottom:1px solid var(--rule)}
+.kr-shot span{display:block;padding:4px 6px}
+.kr-helps .qlabel{clear:both}
+@media (max-width:860px){.kr-cols{grid-template-columns:1fr;gap:6px}.kr-helps{padding-left:16px}.kr h2{font-size:21px}.kr-shot{width:150px;margin-left:12px}}
 @media print{header.site nav,footer.site,.search-hero{display:none}a{border:0;color:inherit}}
 """
 
