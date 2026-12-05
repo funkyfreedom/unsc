@@ -1,5 +1,6 @@
 """Generate the static site into dist/ from build/data.json (made by prep.py)."""
 import json, os, re, glob, shutil, collections, statistics
+from urllib.parse import urlencode
 from lib import *
 from config import *
 
@@ -135,7 +136,7 @@ for f in ('inter-latin-wght-normal.woff2', 'inter-latin-ext-wght-normal.woff2'):
     shutil.copy(os.path.join(FONTS_WOFF, f), os.path.join(DIST, 'assets', 'fonts', f))
 open(os.path.join(DIST, 'favicon.svg'), 'w').write(LOGO.replace('aria-hidden="true"', 'xmlns="http://www.w3.org/2000/svg"'))
 json.dump({str(y): Y[y]['n'] for y in years}, open(os.path.join(DIST, 'assets', 'years.json'), 'w'))
-for js in ('search.js', 'lab.js', 'links.js'):
+for js in ('search.js', 'lab.js', 'links.js', 'check.js', 'compare.js'):
     shutil.copy(os.path.join(SRC, js), os.path.join(DIST, 'assets', js))
 
 # ------------- shared fragments -------------
@@ -319,7 +320,7 @@ def theme_body(slug):
                 + fig(bars_chart([(ERA_LABELS[i], s[i]['words']) for i in range(8)], 'Resolutions grew several times longer', 'Median number of words per resolution, by era', accent_keys=(ERA_LABELS[6],)), CAP_TEXT)
                 + f'<p>The growth in length reflects multidimensional mandates: a peace operation resolution now lists tasks on civilians, human rights, elections, sexual violence, children and the rule of law. <a href="/themes/new-agendas/">When each new agenda arrived</a>.</p>')
     if slug == 'where-the-council-looks':
-        cc = collections.Counter(c for r in R for c in r['countries'])
+        cc = collections.Counter(c for r in R for c in r['about'])
         top = [(c, v, '') for c, v in cc.most_common(20)]
         return (fig(region_chart(), CAP_TITLES) + fig(hbars_chart(top, 'The 20 countries most often the subject of a resolution', 'Number of resolutions tagged with each country, 1946 to 2026', accent=3), 'Source: country tags of the CR-UNSC corpus (from the UN Digital Library); resolutions after January 2026 not tagged.')
                 + '<p>The map of crises moved with history: Asia and Palestine in the founding years, decolonisation and Cyprus in the 1960s, the Middle East and Southern Africa in the late Cold War, the Balkans in the 1990s, then Africa\'s civil wars. Europe has almost left the adopted texts, partly because of the veto: Ukraine appears in the vetoed drafts.</p>')
@@ -441,7 +442,15 @@ def home():
 {tools}
 <h2 id="for-researchers">For researchers</h2>
 <p>Nine published reports on the Security Council, from Security Council Report, Crisis Group, Oxfam and others, each checked against the record, with the searches that let you repeat the check.</p>
-<p><a class="btn" href="/research/">Open the research guide</a></p>'''
+<p><a class="btn" href="/research/">Open the research guide</a></p>
+<h2 id="more-tools">More tools</h2>
+<div class="cards">
+<a class="card" href="/check/"><b>Claim checker</b><br>Test a figure: count resolutions by region, country, theme and period, and choose what to divide by.</a>
+<a class="card" href="/compare/"><b>Compare two resolutions</b><br>See what a mandate renewal kept, changed, added or dropped.</a>
+<a class="card" href="/years/{LAST_FULL}/"><b>{LAST_FULL} in review</b><br>The year in numbers, and a page for every year since {years[0]}.</a>
+<a class="card" href="/votes/abstentions/"><b>Abstentions and split votes</b><br>Who withheld support, year by year and by member.</a>
+<a class="card" href="/votes/"><b>Country records</b><br>How each member voted, who it voted with, and what the Council decided about it.</a>
+</div>'''
     ld = {'@context': 'https://schema.org', '@graph': [
         {'@type': 'WebSite', '@id': SITE + '/#website', 'name': NAME, 'url': SITE + '/', 'publisher': {'@id': SITE + '/#org'},
          'potentialAction': {'@type': 'SearchAction', 'target': SITE + '/search/?q={q}', 'query-input': 'required name=q'}},
@@ -508,13 +517,269 @@ def ranges(ys):
             out.append([y, y])
     return ', '.join(f'{a}' if a == b else f'{a} to {b}' for a, b in out)
 
+# ------------- MORE TOOLS: claim checker, compare, abstentions, years in review -------------
+MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+GEO = ['Africa', 'Middle East', 'Europe', 'Asia', 'Americas']
+FLAG_LABELS = [('ch7', 'Acting under Chapter VII'), ('threat', 'Threat to the peace'), ('breach', 'Breach of the peace'), ('act_aggression', 'Act of aggression'),
+               ('aggression', 'The word "aggression"'), ('decides', 'The word "Decides"'), ('all_necessary', 'All necessary means')]
+
+def mname(key):
+    """Display name for a member key of the vote file."""
+    return CNAME[key]['name'] if key in CNAME else key.title()
+
+def vote_counts(rs):
+    """Abstentions and no votes by member on a set of adopted resolutions."""
+    ab, no = collections.Counter(), collections.Counter()
+    for r in rs:
+        for k, x in r['member_votes'].items():
+            if x == 'A': ab[k] += 1
+            elif x == 'N': no[k] += 1
+    return ab, no
+
+# previous resolution on the same subject, for the compare tool: same title once dates, numbers and the renewal verb are set aside
+def _subject_key(topic):
+    t = re.sub(r'\b(extension|extending|renewal|renewing|prolongation|further extension)\b', 'renew', topic.lower())
+    t = re.sub(r'\b(until|through|to|for a period of|for)\b[^,;]*\d{4}', '', t)
+    t = re.sub(r'\d+|\(.*?\)', '', t)
+    return re.sub(r'[^a-z]+', ' ', t).strip()[:80]
+PREV_SAME = {}
+_last = {}
+for _r in R:
+    _k = _subject_key(_r['topic'])
+    if len(_k) > 18 and _r['region'] != 'Institutional':
+        if _k in _last: PREV_SAME[_r['n']] = _last[_k]
+        _last[_k] = _r['n']
+
+def check_page():
+    countries = sorted({c for r in R for c in r['about']})
+    cidx = {c: i for i, c in enumerate(countries)}
+    regions = sorted({r['region'] for r in R})
+    themes = list(THEMES.items())
+    rows = []
+    for r in R:
+        tb = sum(1 << i for i, (k, _) in enumerate(themes) if k in r['themes'])
+        fb = sum(1 << i for i, (k, _) in enumerate(FLAG_LABELS) if r['flags'].get(k))
+        rows.append([r['n'], r['date'] or f"{r['year']}-01-01", regions.index(r['region']), [cidx[c] for c in r['about']], tb, fb, 1 if r['unanimous'] else (0 if r['unanimous'] is False else -1), r['topic'][:110]])
+    json.dump(dict(regions=regions, themes=[l for _, l in themes], flags=[l for _, l in FLAG_LABELS], countries=countries, rows=rows, last=R[-1]['date']),
+              open(os.path.join(DIST, 'assets', 'res.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+    opt = lambda xs: ''.join(f'<option>{e(x)}</option>' for x in xs)
+    presets = [('Africa\'s share since 2020', '?from=2020-01&to=2026-08&region=Africa&base=nonthematic'),
+               ('Chapter VII since 2011', '?from=2011-01&charter=Acting+under+Chapter+VII'),
+               ('Not unanimous since 2022', '?from=2022-01&vote=Not+unanimous'),
+               ('Women, peace and security in 2025', '?from=2025-01&to=2025-12&theme=' + THEMES['women'].replace(' ', '+').replace(',', '%2C')),
+               ('Sudan under sanctions', '?country=Sudan&theme=' + THEMES['sanctions'].replace(' ', '+'))]
+    chips = ''.join(f'<a class="chip" href="/check/{h}">{e(t)}</a>' for t, h in presets)
+    body = f'''<p class="kicker">Tool</p><h1>Claim checker</h1>
+<p class="lede">Test a figure about the Security Council. Pick what to count, the period, and what to divide it by. You get the count, the share and a link you can cite.</p>
+{qbox(['Check a share someone quotes, such as "half of all resolutions are about Africa"', 'Change the total it is divided by and see how the share moves', 'Copy a citation, or download the matching resolutions as a table'], 'What you can do')}{RESEARCH_CUE}
+<div class="chips">{chips}</div>
+<form id="cform" class="cform">
+<fieldset><legend>Count resolutions that are</legend>
+<label>About the region <select name="region"><option value="">Any region</option>{opt(regions)}</select></label>
+<label>About the country <input name="country" list="clist" placeholder="Any country" autocomplete="off"><datalist id="clist">{opt(countries)}</datalist></label>
+<label>On the theme <select name="theme"><option value="">Any theme</option>{opt(l for _, l in themes)}</select></label>
+<label>With the wording <select name="charter"><option value="">Any wording</option>{opt(l for _, l in FLAG_LABELS)}</select></label>
+<label>Adopted <select name="vote"><option value="">By any vote</option><option>Unanimous</option><option>Not unanimous</option></select></label>
+</fieldset>
+<fieldset><legend>In the period</legend>
+<label>From <input name="from" type="month" min="1946-01" max="{R[-1]['date'][:7]}"></label>
+<label>To <input name="to" type="month" min="1946-01" max="{R[-1]['date'][:7]}"></label>
+</fieldset>
+<fieldset><legend>As a share of</legend>
+<label class="rad"><input type="radio" name="base" value="all" checked> All resolutions in the period</label>
+<label class="rad"><input type="radio" name="base" value="nonthematic"> All but thematic and institutional texts (general subjects, admissions, elections, appointments)</label>
+<label class="rad"><input type="radio" name="base" value="situations"> Only resolutions filed under one of the five regions</label>
+</fieldset>
+<p><button>Count</button> <button type="reset" class="btn light">Clear</button></p>
+</form>
+<div id="cout" aria-live="polite"></div>
+<p class="note">How it counts: regions and subject countries come from each resolution's title and UN subject headings. Themes and wording are matched in the full text. Resolutions adopted to {nice_date(R[-1]['date'])}. <a href="/about/">Method and sources</a>.</p>
+<script src="/assets/check.js?v={ASSET_V}" type="module"></script>'''
+    write('/check/', page('/check/', 'Claim checker: test a figure about the Security Council', 'Count UN Security Council resolutions by region, country, theme, wording, vote and period, choose the total to divide by, and get a figure you can cite.', body, wide=True))
+
+def compare_page():
+    ex = [(a, b) for b, a in sorted(PREV_SAME.items(), reverse=True)][:400]
+    pick = []
+    for want in ('abyei', 'cyprus', 'democratic republic of the congo', 'afghanistan', 'south sudan', 'libya'):
+        hit = next(((a, b) for a, b in ex if want in BYN[b]['topic'].lower() and 'mandate' in BYN[b]['topic'].lower()), None)
+        if hit: pick.append(hit)
+    chips = ''.join(f'<a class="chip" href="/compare/?a={a}&amp;b={b}">{a} and {b}: {e(BYN[b]["topic"][:46])}</a>' for a, b in pick)
+    json.dump({str(k): v for k, v in PREV_SAME.items()}, open(os.path.join(DIST, 'assets', 'prev.json'), 'w'), separators=(',', ':'))
+    body = f'''<p class="kicker">Tool</p><h1>Compare two resolutions</h1>
+<p class="lede">Put two resolutions side by side and see what was kept, changed, added or dropped. Made for mandate renewals, where the wording moves a little each year.</p>
+{qbox(['See which paragraphs a renewal kept, rewrote or left out', 'Spot language that was added or dropped, word by word', 'Share the comparison with one link'], 'What you can do')}{RESEARCH_CUE}
+<form id="xform" class="search-hero"><label for="xa" class="sr">Earlier resolution number</label><input id="xa" class="q" inputmode="numeric" placeholder="Earlier resolution, e.g. {pick[0][0] if pick else 2760}"><label for="xb" class="sr">Later resolution number</label><input id="xb" class="q" inputmode="numeric" placeholder="Later resolution, e.g. {pick[0][1] if pick else 2802}"><button>Compare</button></form>
+<p class="meta" id="xhint"></p>
+<div class="chips">{chips}</div>
+<div id="xout" aria-live="polite"></div>
+<p class="note">How it works: each text is split into its preambular and operative paragraphs. Paragraphs that match are paired, and the words that differ are marked. Dates and document numbers in a renewal change every time, so expect those. The texts are the UN's own, as published.</p>
+<script src="/assets/compare.js?v={ASSET_V}" type="module"></script>'''
+    write('/compare/', page('/compare/', 'Compare two Security Council resolutions side by side', 'Compare the text of any two UN Security Council resolutions: what a mandate renewal kept, changed, added or dropped, paragraph by paragraph.', body, wide=True))
+
+def abstentions_page():
+    rows = ''
+    for y in reversed(FULL_YEARS):
+        rs = [r for r in R if r['year'] == y]
+        mv = [r for r in rs if r['member_votes']]
+        nu = [r for r in rs if r['unanimous'] is False]
+        ab, no = vote_counts(mv)
+        p5 = ''.join(f'<td class="num">{ab.get(k, 0) or ""}</td>' for k in P5KEYS)
+        rows += f'<tr><td><a href="/years/{y}/">{y}</a></td><td class="num">{len(rs)}</td><td class="num">{len(nu)}</td><td class="num">{sum(ab.values())}</td><td class="num">{sum(no.values()) or ""}</td>{p5}</tr>'
+    era_tops = ''
+    for i, er in enumerate(ERAS):
+        ab, _ = vote_counts([r for r in R if r['era'] == i and r['member_votes']])
+        top = ', '.join(f'<a href="/votes/{CNAME[k]["slug"]}/">{e(mname(k))}</a> {n}' for k, n in ab.most_common(6) if k in CNAME)
+        era_tops += f'<tr><td>{era_link(i)}<br><span class="meta">{er["a"]} to {er["b"]}</span></td><td class="num">{sum(ab.values())}</td><td>{top}</td></tr>'
+    since = [r for r in R if r['year'] >= 2022 and r['member_votes']]
+    ab22, _ = vote_counts(since)
+    elected = [(k, n) for k, n in ab22.most_common() if k not in P5KEYS][:5]
+    body = f'''<p class="kicker">Tool</p><h1>Abstentions and split votes</h1>
+<p class="lede">Who withheld support, and when. Every abstention and no vote on an adopted resolution since {FULL_YEARS[0]}, by year and by member.</p>
+{qbox([('Abstentions year by year, with each permanent member', 'year-by-year'), ('Who abstained most in each era', 'by-era'), ('Download either table', 'year-by-year')], 'What you can do')}{RESEARCH_CUE}
+<p>Abstentions by the permanent members since 2022: {", ".join(f"{e(P5NAME[k])} {ab22.get(k, 0)}" for k in P5KEYS)}. Among elected members, the most abstentions came from {", ".join(f"{e(mname(k))} ({n})" for k, n in elected)}.</p>
+<h2 id="year-by-year">Year by year</h2>
+<p class="meta">Abstentions and no votes on adopted resolutions. The five right-hand columns are abstentions by each permanent member. Open a year for the full list of who abstained on what.</p>
+<div class="tw" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th>Year</th><th class="num">Adopted</th><th class="num">Not unanimous</th><th class="num">Abstentions</th><th class="num">No votes</th>{"".join(f'<th class="num">{e(P5NAME[k])}</th>' for k in P5KEYS)}</tr></thead><tbody>{rows}</tbody></table></div>
+<h2 id="by-era">Who abstained most, by era</h2>
+<div class="tw" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th>Era</th><th class="num">Abstentions</th><th>Most abstentions</th></tr></thead><tbody>{era_tops}</tbody></table></div>
+<p class="note">Counted from the member-by-member vote file (Sciences Po), {FULL_YEARS[0]} to {LAST_FULL}. A few adopted resolutions have no row in that file, so a year's abstentions can be one or two short of the official total. Before 1966 the Council had eleven members. <a href="/votes/">Every member's record</a>.</p>'''
+    write('/votes/abstentions/', page('/votes/abstentions/', 'Abstentions and split votes on the Security Council since 1946', f'Every abstention and no vote on adopted UN Security Council resolutions since {FULL_YEARS[0]}: year by year, by permanent member and by era.', body, wide=True, pagefind=True, filters={'type': 'Analysis'}, crumbs=[('/', 'Home'), ('/votes/', 'Votes'), (None, 'Abstentions')]))
+
+def year_pages():
+    first_seen = {}
+    for r in R:
+        for c in r['about']:
+            first_seen.setdefault(c, r['year'])
+    idx = ''
+    for y in years:
+        rs = [r for r in R if r['year'] == y]
+        partial = y > LAST_FULL
+        n = len(rs)
+        known = [r for r in rs if r['unanimous'] is not None]
+        un = sum(1 for r in known if r['unanimous'])
+        nu = [r for r in rs if r['unanimous'] is False]
+        ds = sorted((d for d in DRAFTS if d['year'] == y), key=lambda d: d['date'])
+        vet = [d for d in ds if d['outcome'] == 'vetoed']; failed = [d for d in ds if d['outcome'] != 'vetoed']
+        ab, no = vote_counts([r for r in rs if r['member_votes']])
+        reg = collections.Counter(r['region'] for r in rs)
+        subj = collections.Counter(c for r in rs for c in r['about'])
+        th = collections.Counter(t for r in rs for t in r['themes'])
+        ch7 = sum(1 for r in rs if r['flags']['ch7'])
+        words = sorted(r['words'] for r in rs)
+        longest = max(rs, key=lambda r: r['words'])
+        cited = [r for r in sorted(rs, key=lambda r: -len(r['cited_by'])) if r['cited_by']][:5]
+        new = sorted(c for c, fy in first_seen.items() if fy == y)
+        prev = Y.get(y - 1)
+        # sentences
+        lede = f'The Security Council adopted {n} resolution{"s" if n != 1 else ""} in {y}' + (f' up to {nice_date(rs[-1]["date"])}' if partial else '')
+        if prev and not partial:
+            d = n - prev['n']
+            lede += f', {abs(d)} {"more" if d > 0 else "fewer"} than in {y - 1}' if d else f', the same as in {y - 1}'
+        lede += '.'
+        if known:
+            lede += f' {un} of {len(known)} were unanimous ({pct(un, len(known))}%).'
+        lede += f' {len(vet)} draft{"s were" if len(vet) != 1 else " was"} vetoed.' if vet else ' No draft was vetoed.'
+        stats = f'''<div class="stats"><div><b>{n}</b><span>resolutions adopted</span></div><div><b>{pct(un, len(known)) if known else "n/a"}{"%" if known else ""}</b><span>adopted unanimously</span></div><div class="red"><b>{len(vet)}</b><span>vetoed drafts</span></div><div><b>{pct(ch7, n)}%</b><span>acting under Chapter VII</span></div></div>'''
+        def rline(r, extra=''):
+            return f'<li>{rlink(r["n"])} {e(r["topic"][:110])}{extra}</li>'
+        def split_note(r):
+            mv = r['member_votes']
+            if not mv:
+                return f' <span class="badge grey">{e(r["yes"])} yes, {e(r["no"])} no, {e(r["abst"])} abstained</span>'
+            parts = []
+            a = [mname(k) for k, x in mv.items() if x == 'A']; nn = [mname(k) for k, x in mv.items() if x == 'N']
+            if nn: parts.append('no: ' + ', '.join(nn))
+            if a: parts.append('abstained: ' + ', '.join(a))
+            return f' <span class="meta">({e("; ".join(parts))})</span>' if parts else ''
+        sec = ''
+        if nu:
+            sec += f'<h2 id="split-votes">Split votes</h2><p>{len(nu)} of the {n} resolutions were adopted without the support of every member.</p><ul class="plain">{"".join(rline(r, split_note(r)) for r in nu)}</ul>'
+        if ab or no:
+            al = ', '.join(f'<a href="/votes/{CNAME[k]["slug"]}/">{e(mname(k))}</a> {c}' for k, c in ab.most_common() if k in CNAME)
+            nl = ', '.join(f'<a href="/votes/{CNAME[k]["slug"]}/">{e(mname(k))}</a> {c}' for k, c in no.most_common() if k in CNAME)
+            sec += f'<h2 id="who-abstained">Who abstained</h2><p>{sum(ab.values())} abstention{"s" if sum(ab.values()) != 1 else ""} on adopted resolutions: {al}.' + (f' No votes: {nl}.' if nl else '') + ' <a href="/votes/abstentions/">Every year compared</a>.</p>' if ab else f'<h2 id="who-abstained">No votes</h2><p>{nl}.</p>'
+        if ds:
+            dl = ''.join(f'<li>{nice_date(d["date"])}: {e(d["title"][:110])} <span class="meta">({e(" ".join(d["symbol"].split()))}, {e(d["yes"])}-{e(d["no"])}-{e(d["abst"])})</span> <span class="badge {"orange" if d["outcome"] == "vetoed" else "grey"}">{"Vetoed by " + e(", ".join(x.replace(" (USSR until 1991)", "") for x in d["vetoed_by"])) if d["outcome"] == "vetoed" else "Not enough votes"}</span></li>' for d in ds)
+            sec += f'<h2 id="drafts-not-adopted">Drafts that were not adopted</h2><p>{len(vet)} vetoed and {len(failed)} short of the votes needed. Each vote is counted, so a draft voted on in parts, or an amendment, appears more than once.</p><ul class="plain">{dl}</ul>'
+        regl = ', '.join(f'{e(k)} {c} ({pct(c, n)}%)' for k, c in reg.most_common())
+        subl = ', '.join(f'<a href="{e("/search/?" + urlencode({"country": k}))}">{e(k)}</a> {c}' for k, c in subj.most_common(10))
+        sec += f'<h2 id="where-the-council-looked">Where the Council looked</h2><p>By region: {regl}.</p>' + (f'<p>Countries most often the subject: {subl}.</p>' if subj else '')
+        if new:
+            sec += f'<p>First resolutions about: {e(", ".join(new))}.</p>'
+        if th:
+            thl = ', '.join(f'{e(THEMES[k])} {pct(c, n)}%' for k, c in th.most_common(8))
+            sec += f'<h2 id="themes-and-wording">Themes and wording</h2><p>Share of the year\'s resolutions that mention each theme: {thl}.</p>'
+        else:
+            sec += '<h2 id="themes-and-wording">Wording</h2>'
+        fl = ', '.join(f'{e(l[0].lower() + l[1:])} {pct(sum(1 for r in rs if r["flags"].get(k)), n)}%' for k, l in FLAG_LABELS if sum(1 for r in rs if r['flags'].get(k)))
+        sec += (f'<p>Charter wording: {fl}.</p>' if fl else '') + f'<p>The median resolution ran to {fmt(words[len(words) // 2])} words. The longest was {rlink(longest["n"])}, at {fmt(longest["words"])} words: {e(longest["topic"][:100])}.</p>'
+        if cited:
+            sec += f'<h2 id="most-cited-since">Most cited since</h2><ul class="plain">{"".join(rline(r, f" <span class=meta>cited by {len(r["cited_by"])} later resolutions</span>") for r in cited)}</ul>'
+        nav = ' &middot; '.join(x for x in [f'<a href="/years/{y - 1}/">{y - 1}</a>' if y - 1 in Y else '', f'<a href="/years/{y + 1}/">{y + 1}</a>' if y + 1 in Y else '', f'<a href="/resolutions/year/{y}/">All {n} resolutions of {y}</a>', f'<a href="/eras/{ERAS[rs[0]["era"]]["slug"]}/">{e(ERAS[rs[0]["era"]]["name"])}</a>', '<a href="/years/">All years</a>'] if x)
+        body = f'''<p class="kicker">Year in review</p><h1>The Security Council in {y}</h1>
+<p class="lede">{lede}</p>{'<p class="note">The year is not over: figures run to the latest resolution on file, and member-by-member votes arrive later.</p>' if partial else ''}
+{stats}<p class="meta">{nav}</p>{sec}
+<p class="note">Counted from the documents when the site is built. Votes: Sciences Po UNSC votes database. Texts: CR-UNSC corpus and UN machine-readable resolutions. <a href="/about/">Method and sources</a>.</p>'''
+        write(f'/years/{y}/', page(f'/years/{y}/', f'The UN Security Council in {y}: the year in numbers', f'The Security Council in {y}: {n} resolutions, {pct(un, len(known)) if known else 0}% unanimous, {len(vet)} vetoed drafts, who abstained, where it looked and what it said.',
+                                   body, pagefind=True, filters={'type': 'Analysis'}, crumbs=[('/', 'Home'), ('/years/', 'Years'), (None, str(y))]))
+        idx += f'<tr><td><a href="/years/{y}/">{y}</a></td><td class="num">{n}</td><td class="num">{str(pct(un, len(known))) + "%" if known else ""}</td><td class="num">{len(nu)}</td><td class="num">{len(vet) or ""}</td><td class="num">{pct(ch7, n)}%</td><td>{e(reg.most_common(1)[0][0])}</td></tr>'
+    idx_rows = ''.join(reversed(re.findall(r'<tr>.*?</tr>', idx)))
+    body = f'''<p class="kicker">Tool</p><h1>The Security Council year by year</h1>
+<p class="lede">One page for each year since {years[0]}: output, unanimity, split votes, vetoes, who abstained, where the Council looked and the words it used.</p>
+{qbox([(f'The year in numbers for {LAST_FULL}', f'/years/{LAST_FULL}/'), ('Compare any two years in one table', '#all-years'), ('Download the table', '#all-years')], 'What you can do')}{RESEARCH_CUE}
+<h2 id="all-years">All years</h2>
+<div class="tw" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th>Year</th><th class="num">Resolutions</th><th class="num">Unanimous</th><th class="num">Split votes</th><th class="num">Vetoed drafts</th><th class="num">Chapter VII</th><th>Top region</th></tr></thead><tbody>{idx_rows}</tbody></table></div>'''
+    write('/years/', page('/years/', 'The UN Security Council year by year, 1946 to today', f'A page of figures for every year of the UN Security Council since {years[0]}: resolutions, unanimity, split votes, vetoes and Chapter VII.', body, wide=True, crumbs=[('/', 'Home'), (None, 'Years')]))
+
+MEMBER_ABOUT = {'Egypt / United Arab Republic': 'Egypt', 'Turkey': 'Türkiye', 'United Republic of Tanzania': 'Tanzania', 'Syrian Arab Republic': 'Syria', 'Guinea-bissau': 'Guinea-Bissau',
+                'Czech Republic': 'Czechia', 'Cape Verde': 'Cabo Verde', 'Zaire': 'Democratic Republic of the Congo', 'Sri Lanka/ceylan': 'Sri Lanka', 'Iran (islamic Republic Of)': 'Iran'}
+
+def record_brief(c):
+    """Country record: how the member voted, and what the Council decided about it."""
+    key = c['key']
+    mine = [r for r in R if key in r['member_votes']]
+    if not mine:
+        return ''
+    cnt = collections.Counter(r['member_votes'][key] for r in mine)
+    era_ab = [(ERA_LABELS[i], sum(1 for r in mine if r['era'] == i and r['member_votes'][key] == 'A')) for i in range(len(ERAS))]
+    era_ab = ', '.join(f'{l}: {n}' for l, n in era_ab if n)
+    cv = [v for v in allvotes if contested(v) and v['votes'].get(key) in ('Y', 'N', 'A')]
+    pairs = []
+    for k in P5KEYS:
+        if k == key: continue
+        both = [v for v in cv if v['votes'].get(k) in ('Y', 'N', 'A')]
+        if len(both) >= 10:
+            pairs.append((pct(sum(1 for v in both if v['votes'][k] == v['votes'][key]), len(both)), P5NAME[k], len(both)))
+    pairs.sort(reverse=True)
+    out = f'<h2 id="record-in-brief">The record in brief</h2><ul>'
+    out += f'<li><b>Votes on adopted resolutions:</b> {fmt(len(mine))} recorded. {fmt(cnt.get("Y", 0))} yes ({pct(cnt.get("Y", 0), len(mine))}%), {cnt.get("A", 0)} abstentions, {cnt.get("N", 0)} no{", " + str(cnt.get("NV", 0)) + " not voting" if cnt.get("NV") else ""}.</li>'
+    if era_ab:
+        out += f'<li><b>Abstentions by era:</b> {era_ab}.</li>'
+    if c['p5']:
+        vd = sorted((d for d in DRAFTS if d['outcome'] == 'vetoed' and d['votes'].get(key) == 'N'), key=lambda d: d['date'])
+        if vd:
+            out += f'<li><b>Vetoes:</b> {len(vd)}, the first on {nice_date(vd[0]["date"])} and the latest on {nice_date(vd[-1]["date"])} ({e(vd[-1]["title"][:80])}).</li>'
+    if pairs:
+        out += f'<li><b>Voting alike on contested votes:</b> {", ".join(f"{e(nm)} {p}%" for p, nm, _ in pairs)}. <span class="meta">Share of contested votes, cast while both sat on the Council, where the two voted the same way.</span></li>'
+    nm = MEMBER_ABOUT.get(c['name'], c['name'])
+    ab = [r for r in R if nm in r['about']]
+    if ab:
+        th = collections.Counter(t for r in ab for t in r['themes']).most_common(4)
+        be = ', '.join(f'{ERA_LABELS[i]}: {n}' for i, n in sorted(collections.Counter(r['era'] for r in ab).items()))
+        out += f'<li><b>As a subject:</b> {len(ab)} resolution{"s" if len(ab) != 1 else ""} about {e(nm)}, from {ab[0]["year"]} to {ab[-1]["year"]}. Acting under Chapter VII: {sum(1 for r in ab if r["flags"]["ch7"])}. Mentioning sanctions: {sum(1 for r in ab if "sanctions" in r["themes"])}. By era: {be}.' + (f' Most frequent themes: {", ".join(e(THEMES[t]) for t, _ in th)}.' if th else '') + '</li>'
+    else:
+        out += f'<li><b>As a subject:</b> no resolution names {e(nm)} in its title.</li>'
+    out += '</ul><p class="meta">Related: <a href="/votes/abstentions/">abstentions year by year</a> &middot; <a href="/check/">claim checker</a> &middot; <a href="/data/votes.csv" download>all votes (CSV)</a></p>'
+    return out
+
+
 def about_html(c):
-    nm = c['name'].lower().replace('russia / ussr', 'russian federation')
-    rs = [r for r in R if any(c.lower() == nm or c.lower().startswith(nm.split(' /')[0]) for c in r['countries'])]
+    nm = MEMBER_ABOUT.get(c['name'], c['name'])
+    rs = [r for r in R if nm in r['about']]
     if not rs:
         return ''
     lst = ''.join(f'<li>{rlink(r["n"])} {e(r["topic"][:110])}</li>' for r in rs)
-    return f'<h2>Resolutions about {e(c["name"])}</h2><p>{len(rs)} resolutions are tagged with {e(c["name"])} as the country concerned.</p><details><summary>Show all {len(rs)}</summary><ul class="cols">{lst}</ul></details>'
+    return f'<h2>Resolutions about {e(nm)}</h2><p>{len(rs)} resolution{"s name" if len(rs) != 1 else " names"} {e(nm)} in the title or the UN subject headings.</p><details><summary>Show all {len(rs)}</summary><ul class="cols">{lst}</ul></details>'
 
 def votes_pages():
     rows = ''
@@ -527,7 +792,7 @@ def votes_pages():
     li = lambda xs: ', '.join(f'<a href="/votes/{s}/">{e(nm)}</a>' if s else e(nm) for nm, _, s in xs)
     body = f'''<h1>UN Security Council members and votes</h1><p class="lede">How each of the {len(COUNTRIES)} countries that have sat on the Council voted, from {FULL_YEARS[0]} to {LAST_FULL}.</p>{qbox(TOOL_CAN['/votes/'], 'What you can do')}{RESEARCH_CUE}
 <h2>Members in 2026</h2><p>The Council has fifteen members. <b>Permanent members</b> (with veto power): {li(p5)}. <b>Elected members</b>, chosen by the General Assembly for two-year terms: {li(e10)}. <span class="meta">Members voting on {D["current_as_of"]}.</span></p>
-{fig(agree_chart(), CAP_VOTES)}<p><a href="/themes/the-veto/">Every veto</a> &middot; <a href="/votes/drafts/">All failed and vetoed drafts</a> &middot; <a href="/themes/unity-and-division/">Unity and division</a></p>
+{fig(agree_chart(), CAP_VOTES)}<p><a href="/themes/the-veto/">Every veto</a> &middot; <a href="/votes/drafts/">All failed and vetoed drafts</a> &middot; <a href="/votes/abstentions/">Abstentions and split votes</a> &middot; <a href="/themes/unity-and-division/">Unity and division</a></p>
 <h2>All members</h2><p class="meta">Years with at least one recorded vote. Abstentions on adopted resolutions; no votes on adopted and failed drafts; vetoes are no votes by a permanent member on a vetoed draft.</p>
 <div class="tw" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th>Country</th><th class="num">Years</th><th class="num">Abstentions</th><th class="num">No votes</th><th class="num">Vetoes</th></tr></thead><tbody>{rows}</tbody></table></div>'''
     write('/votes/', page('/votes/', 'UN Security Council members and how they voted since 1946', f'Voting records of all {len(COUNTRIES)} countries that have sat on the UN Security Council: abstentions, no votes and vetoes since 1946.', body, wide=True))
@@ -545,7 +810,7 @@ def votes_pages():
         dl = ''.join(f'<li>{d["date"]} {e(d["symbol"])} {e(d["title"][:90])} <span class="badge {"orange" if d["outcome"] == "vetoed" and v == "N" and c["p5"] else "grey"}">{ {"Y": "yes", "N": "no", "A": "abstained", "NV": "did not vote", "?": "unknown"}.get(v, v) }</span></li>' for d, v in sorted(dvotes, key=lambda t: t[0]['date'], reverse=True))
         body = f'''<h1>{e(c["name"])} on the Security Council</h1><p class="lede">{"Permanent member. " if c["p5"] else ""}Years with recorded votes: {ranges(c["years"])}.</p>
 <div class="stats"><div><b>{len(c["years"])}</b><span>years with votes</span></div><div><b>{yes}</b><span>yes votes on adopted resolutions</span></div><div><b>{k.get("adopted|A",0)}</b><span>abstentions on adopted resolutions</span></div><div><b>{sum(1 for d,v in dvotes if v=="N")}</b><span>no votes on failed or vetoed drafts</span></div></div>
-{about_html(c)}<h2>Adopted resolutions where {e(c["name"])} did not vote yes</h2>{"<ul class=plain>" + li + "</ul>" if li else "<p>None: every recorded vote on an adopted resolution was yes.</p>"}
+{record_brief(c)}{about_html(c)}<h2>Adopted resolutions where {e(c["name"])} did not vote yes</h2>{"<ul class=plain>" + li + "</ul>" if li else "<p>None: every recorded vote on an adopted resolution was yes.</p>"}
 <h2>Votes on failed and vetoed drafts</h2>{"<ul class=plain>" + dl + "</ul>" if dl else "<p>None recorded.</p>"}'''
         write(f'/votes/{c["slug"]}/', page(f'/votes/{c["slug"]}/', f'{c["name"]}: UN Security Council voting record', f'How {c["name"]} voted on the UN Security Council: years served, abstentions, no votes{" and vetoes" if c["p5"] else ""}, resolution by resolution.',
                                            body, pagefind=True, filters={'type': 'Country'}, crumbs=[('/', 'Home'), ('/votes/', 'Votes'), (None, c['name'])]))
@@ -598,7 +863,7 @@ def resolution_pages():
         ga = GA_NOTE.get(n, '')
         prev_n, next_n = (n - 1 if n > 1 else None), (n + 1 if n < len(R) else None)
         vote = f'<div class="vote"><span>Yes <b>{e(r["yes"])}</b></span><span>No <b>{e(r["no"])}</b></span><span>Abstained <b>{e(r["abst"])}</b></span>' + (f'<span>Did not vote <b>{e(r["nonvote"])}</b></span>' if r['nonvote'] not in ('', '0', '00', '000') else '') + '</div>'
-        place = f' &middot; {e(", ".join(r["countries"]))}' if r['countries'] else ''
+        place = f' &middot; {e(", ".join(r["about"]))}' if r['about'] else ''
         body = f'''<p class="kicker" data-pagefind-ignore>{e(r["sym"])} &middot; {e(r["date"])}</p>
 <h1 data-pagefind-meta="title">UN Security Council Resolution {n} ({r["year"]})</h1><p class="lede" data-pagefind-meta="topic">{e(r["topic"])}</p>
 <div data-pagefind-ignore>{ga}<p class="meta">{era_link(r["era"])} &middot; {e(r["region"])}{place}</p>
@@ -607,7 +872,7 @@ def resolution_pages():
 <p class="meta"><a href="{e(r["url_en"])}">Official document (PDF)</a>{" &middot; Draft " + e(r["draft"]) if r["draft"] else ""}{" &middot; Meeting record " + e(r["meeting"]) if r["meeting"] else ""}</p>
 {"<h2>Cites</h2><p>" + cites + "</p>" if cites else ""}{"<h2>Cited by later resolutions</h2><p>" + cited + more + "</p>" if cited else ""}</div>
 <div class="text">{text}</div>
-<p class="meta" data-pagefind-ignore>{"<a href=/resolutions/%d/>Previous: %d</a>" % (prev_n, prev_n) if prev_n else ""}{" &middot; " if prev_n and next_n else ""}{"<a href=/resolutions/%d/>Next: %d</a>" % (next_n, next_n) if next_n else ""} &middot; <a href="/resolutions/year/{r["year"]}/">All resolutions of {r["year"]}</a></p>'''
+<p class="meta" data-pagefind-ignore>{"<a href=/resolutions/%d/>Previous: %d</a>" % (prev_n, prev_n) if prev_n else ""}{" &middot; " if prev_n and next_n else ""}{"<a href=/resolutions/%d/>Next: %d</a>" % (next_n, next_n) if next_n else ""} &middot; <a href="/resolutions/year/{r["year"]}/">All resolutions of {r["year"]}</a> &middot; <a href="/years/{r["year"]}/">{r["year"]} in review</a>{f' &middot; <a href="/compare/?a={PREV_SAME[n]}&amp;b={n}">Compare with {PREV_SAME[n]}, the previous one on this subject</a>' if n in PREV_SAME else ''}</p>'''
         filters = {'type': 'Resolution', 'era': ERA_LABELS[r['era']] + ' ' + ERAS[r['era']]['short'], 'year': str(r['year']), 'region': r['region'],
                    'vote': 'Unanimous' if r['unanimous'] else ('Not unanimous' if r['unanimous'] is False else 'Unknown'),
                    'theme': [THEMES[t] for t in r['themes']]}
@@ -617,7 +882,7 @@ def resolution_pages():
         if r['flags']['breach']: fnd.append('Breach of the peace')
         if r['flags']['act_aggression']: fnd.append('Act of aggression')
         if fnd: filters['charter'] = fnd
-        if r['countries']: filters['country'] = r['countries']
+        if r['about']: filters['country'] = r['about']
         title = f'UN Security Council Resolution {n} ({r["year"]}): full text and vote'
         desc = f'{r["topic"].rstrip(".")}. UN Security Council resolution {n}, adopted {nice_date(r["date"])}: full text, how each member voted and what it cites.'
         ld = {'@context': 'https://schema.org', '@type': 'Legislation', 'name': f'Security Council resolution {n} ({r["year"]})', 'legislationIdentifier': r['sym'], 'datePublished': r['date'],
@@ -692,7 +957,7 @@ def reform_page():
     afr_chart = bars_chart(afr, 'Africa: about half of the Council\'s work, no permanent seat', 'Share of resolutions about situations in Africa, by era', accent_keys=(ERA_LABELS[6], ERA_LABELS[7]), unit='%')
     since01 = [r for r in R if r['year'] >= 2001]
     afr01 = round(100 * sum(r['region'] == 'Africa' for r in since01) / len(since01))
-    cc = collections.Counter(c for r in R for c in r['countries']).most_common(12)
+    cc = collections.Counter(c for r in R for c in r['about']).most_common(12)
     AFR = {'Sudan', 'Congo', 'Somalia', 'Rwanda', 'South Africa', 'Liberia', 'Sierra Leone', 'Angola', 'Côte d\'Ivoire', 'Burundi', 'Central African Republic', 'Mali', 'Libya', 'South Sudan', 'Ethiopia', 'Eritrea', 'Western Sahara', 'Democratic Republic of the Congo', 'Guinea-Bissau', 'Mozambique', 'Namibia', 'Chad'}
     afr_top = [c for c, _ in cc if c in AFR]
 
@@ -890,7 +1155,7 @@ def research_page():
                [f'<b>{Y[LAST_FULL]["n"]} resolutions in {LAST_FULL}</b>, after {", ".join(str(x) for x in falls[:-1])} in the four years before. The lowest since {lowest_since}.',
                 f'<b>{u25} of {len(r25)} unanimous</b> in {LAST_FULL}, which is {100 * u25 / len(r25):.1f}%.',
                 f'<b>{dec_u} of {len(dec)} unanimous</b> from 2014 to 2023. The same two numbers, counted independently.'],
-               [(f'All {Y[LAST_FULL]["n"]} resolutions of {LAST_FULL}', f'/resolutions/year/{LAST_FULL}/'),
+               [(f'{LAST_FULL} in review: the year in numbers', f'/years/{LAST_FULL}/'),
                 ('Unanimity year by year since 1946', '/themes/unity-and-division/#chart-unanimity-rose-to-over-90-after-the-cold-war'),
                 ('Every resolution since 2022 that was not unanimous', sq(vote='Not unanimous', era=era_f(7)))],
                shot('unanimity', '/themes/unity-and-division/', 'Chart of the share of resolutions adopted unanimously each year', 'Unanimity by year')),
@@ -903,7 +1168,8 @@ def research_page():
                [f'<b>{len(r24) - len(nu24)} of {len(r24)} unanimous</b> in 2024, which is {100 * (len(r24) - len(nu24)) / len(r24):.1f}%, and <b>{len(nu24)} not unanimous</b>.',
                 f'Member-by-member votes are on file for {len(nu24v)} of those {len(nu24)}: <b>{sum(ab.values())} abstentions</b> ({ab_list}).',
                 f'The vote file we use has no row for resolution {missing}, adopted with one abstention. That one row accounts for the difference.'],
-               [('Every vote Russia did not cast as yes', '/votes/russia-ussr/#adopted-resolutions-where-russia-ussr-did-not-vote-yes'),
+               [('Who abstained in 2024, resolution by resolution', '/years/2024/#split-votes'),
+                ('Abstentions year by year since 1946', '/votes/abstentions/'),
                 ('Voting record of any member, for example Algeria', '/votes/algeria/'),
                 ('Download every vote since 1946 (CSV)', '/data/votes.csv')],
                shot('votes', '/votes/', 'Chart of how often pairs of permanent members vote alike', 'Members and votes')),
@@ -929,7 +1195,8 @@ def research_page():
                 f'Out of <b>{len(per)} resolutions in all</b>, that is {pct(per_afr, len(per))}%. Leaving out thematic and institutional texts gives {len(per_nt)}, and {pct(per_afr, len(per_nt))}%.',
                 f'In 2023 alone: {afr23} of {len(r23)} resolutions, {pct(afr23, len(r23))}%.',
                 'The counts of African resolutions agree. The shares differ because each report divides by a different total, so a share is only useful with its total stated.'],
-               [('Resolutions on Africa since 2022', sq(region='Africa', era=era_f(7))),
+               [('Run this count in the claim checker, and change the total', '/check/?from=2020-01&to=2026-08&region=Africa&base=nonthematic'),
+                ('Resolutions on Africa since 2022', sq(region='Africa', era=era_f(7))),
                 ('Regions of the Council\'s work, era by era', '/themes/where-the-council-looks/'),
                 ('Download all resolutions with their region (CSV)', '/data/resolutions.csv')],
                shot('regions', '/themes/where-the-council-looks/', 'Chart of the share of resolutions by region in each era', 'Regions by era')),
@@ -1002,7 +1269,7 @@ def research_page():
 <h2 id="how-to-check">How to check a figure in four steps</h2>
 <ol>
 <li><b>Find what is being counted.</b> Resolutions or all decisions? Vetoes or vetoed drafts? A calendar year or a longer period?</li>
-<li><b>Open the tool that holds it.</b> <a href="/search/">Super search</a> for sets of resolutions, the <a href="/language/">Language lab</a> for words, <a href="/votes/">Members and votes</a> for who voted how, and <a href="/votes/drafts/">vetoed and failed drafts</a> for what never passed.</li>
+<li><b>Open the tool that holds it.</b> The <a href="/check/">claim checker</a> for counts and shares, <a href="/search/">Super search</a> for sets of resolutions, the <a href="/language/">Language lab</a> for words, <a href="/votes/">Members and votes</a> and the <a href="/votes/abstentions/">abstention tables</a> for who voted how, <a href="/years/">years in review</a> for one year at a glance, <a href="/compare/">compare</a> for two texts side by side, and <a href="/votes/drafts/">vetoed and failed drafts</a> for what never passed.</li>
 <li><b>Set the same period and filters.</b> Era, region, theme, Charter wording, vote and country can be combined.</li>
 <li><b>Compare, then cite.</b> Every search has its own address, so you can paste it into a footnote. For anything larger, <a href="/about/#download-the-data">download the tables</a>.</li>
 </ol>
@@ -1021,6 +1288,7 @@ def research_page():
                              body, wide=True, pagefind=True, filters={'type': 'Analysis'}, crumbs=[('/', 'Home'), (None, 'Research guide')]))
 
 home(); eras_pages(); theme_pages(); votes_pages(); resolution_pages(); misc_pages(); reform_page(); research_page()
+check_page(); compare_page(); abstentions_page(); year_pages()
 
 # sitemap, robots
 sm = ''.join(f'<url><loc>{SITE}{p}</loc></url>' for p in pages)

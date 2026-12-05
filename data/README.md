@@ -16,7 +16,8 @@ One row per adopted resolution, 1 to 2835 (January 1946 to October 2026).
 | `era` | One of the site's eight eras (see eras.csv) |
 | `subject` | The subject from the resolution's title |
 | `region` | Region of the situation it concerns: Africa, Middle East, Europe, Asia, Americas, Institutional (admissions, elections, appointments), Thematic (general subjects) or Other |
-| `countries` | Countries the resolution concerns, from CR-UNSC metadata, separated by `; `. Empty for resolutions after 2815 |
+| `countries` | Countries the resolution is about: those named in its title or, when the title names none, in the UN subject headings. Separated by `; ` |
+| `countries_named_in_text` | Every country named anywhere in the text, from CR-UNSC metadata. This includes members that only voted, sponsored or sent troops. Empty for resolutions after 2815 |
 | `votes_yes`, `votes_no`, `abstentions`, `not_voting` | Vote counts |
 | `unanimous` | `yes` if every member present voted yes |
 | `acting_under_chapter_vii` | Text says the Council is acting, or taking action, under Chapter VII of the Charter |

@@ -167,6 +167,58 @@ N = max(set(meta) | set(ux))
 missing = [n for n in range(1, N + 1) if n not in texts]
 if missing:
     raise SystemExit(f'No text for resolutions {missing[:10]}')
+# ---- subject countries ----
+# CR-UNSC's iso_name lists every country named anywhere in a text, so it also tags members that only voted,
+# sponsored or sent troops. A country is the *subject* of a resolution when it is named in the title, or,
+# when the title names none, in the UN Digital Library subject headings.
+SUBJECT_ALIASES = {
+    'Congo, The Democratic Republic of the': ['democratic republic of the congo', 'zaire', 'congo question', 'the congo', 'monuc', 'monusco'],
+    'Congo': ['republic of the congo', 'congo (capital brazzaville)', 'brazzaville'],
+    'Iran, Islamic Republic of': ['iran'],
+    "Korea, Democratic People's Republic of": ["democratic people's republic of korea", 'north korea'],
+    'Korea, Republic of': ['republic of korea', 'south korea', 'korean question'],
+    'Moldova, Republic of': ['moldova'], 'Palestine, State of': ['palestine', 'palestinian', 'occupied arab territories', 'gaza', 'west bank'],
+    'Russian Federation': ['russian federation', 'russia', 'ussr', 'soviet union', 'union of soviet socialist republics'],
+    'Syrian Arab Republic': ['syrian arab republic', 'syria', 'disengagement observer force', 'undof'],
+    'Tanzania, United Republic of': ['tanzania', 'tanganyika', 'zanzibar'],
+    'Venezuela, Bolivarian Republic of': ['venezuela'], 'Micronesia, Federated States of': ['micronesia'],
+    'Viet Nam': ['viet nam', 'viet-nam', 'vietnam'], "Côte d'Ivoire": ["côte d'ivoire", "cote d'ivoire", 'ivory coast'],
+    "Lao People's Democratic Republic": ['lao', 'laos'], 'Libya': ['libya', 'libyan arab jamahiriya'], 'Myanmar': ['myanmar', 'burma'],
+    'Timor-Leste': ['timor-leste', 'east timor'], 'Namibia': ['namibia', 'south west africa'], 'Zimbabwe': ['zimbabwe', 'southern rhodesia', 'rhodesia'],
+    'Bosnia and Herzegovina': ['bosnia'], 'North Macedonia': ['macedonia'], 'Serbia': ['serbia', 'kosovo', 'federal republic of yugoslavia'],
+    'Eswatini': ['eswatini', 'swaziland'], 'Cabo Verde': ['cabo verde', 'cape verde'], 'Türkiye': ['türkiye', 'turkey'], 'Czechia': ['czechia', 'czech republic'],
+    'Israel': ['israel', 'disengagement observer force', 'undof', 'un emergency force', 'unef'], 'Egypt': ['egypt', 'un emergency force', 'unef', 'suez'],
+    'Sudan': ['sudan', 'darfur', 'abyei'], 'Lebanon': ['lebanon', 'unifil'], 'Cyprus': ['cyprus', 'unficyp'],
+}
+SUBJECT_DISPLAY = {
+    'Congo, The Democratic Republic of the': 'Democratic Republic of the Congo', 'Iran, Islamic Republic of': 'Iran',
+    "Korea, Democratic People's Republic of": "Democratic People's Republic of Korea", 'Korea, Republic of': 'Republic of Korea',
+    'Moldova, Republic of': 'Moldova', 'Palestine, State of': 'Palestine', 'Russian Federation': 'Russia / USSR', 'Syrian Arab Republic': 'Syria',
+    'Tanzania, United Republic of': 'Tanzania', 'Venezuela, Bolivarian Republic of': 'Venezuela', 'Micronesia, Federated States of': 'Micronesia',
+    "Lao People's Democratic Republic": 'Laos',
+}
+# a longer name that contains a shorter country name is blanked out before the shorter one is tested
+SUBJECT_CONTAINS = {'Sudan': ['south sudan'], 'Guinea': ['guinea-bissau', 'guinea (bissau)', 'equatorial guinea', 'papua new guinea'], 'Niger': ['nigeria'],
+                    'Dominica': ['dominican republic'], 'Ireland': ['northern ireland'], 'Congo': ['democratic republic of the congo'],
+                    'Korea, Republic of': ["democratic people's republic of korea"], 'Congo, The Democratic Republic of the': ['congo (capital brazzaville)'],
+                    'Georgia': [], 'Jordan': [], 'Chad': [], 'Mali': ['somalia'], 'Oman': ['romania'], 'India': ['indian ocean']}
+
+def _subject_in(hay, names):
+    out = []
+    for name in names:
+        h = hay
+        for longer in SUBJECT_CONTAINS.get(name, []):
+            h = h.replace(longer, ' ')
+        if any(re.search(r'(?<![a-z])' + re.escape(p) + r'(?![a-z])', h) for p in SUBJECT_ALIASES.get(name, [name.lower()])):
+            out.append(SUBJECT_DISPLAY.get(name, name))
+    return out
+
+def subject_countries(topic, subjects, names):
+    norm = lambda x: re.sub(r'\s+', ' ', x.lower())
+    return _subject_in(norm(topic), names) or _subject_in(norm(' | '.join(subjects)), names)
+
+SUBJECT_NAMES = sorted({c.strip() for m in meta.values() for c in (m['iso_name'] or '').split('|') if c.strip() and c.strip() != 'NA'} | set(SUBJECT_ALIASES))
+
 for n in range(1, N + 1):
     m = meta.get(n)
     j = ux.get(n)
@@ -226,7 +278,7 @@ for n in range(1, N + 1):
     sym = f'S/RES/{n} ({year})'
     out.append(dict(
         n=n, sym=sym, year=year, date=date, era=era_of(year), topic=topic, region=region_of(topic, text),
-        country=country.split('|')[0] if country else '', countries=[c.strip() for c in country.split('|') if c.strip()] if country else [], subjects=subjects[:12], yes=y, no=no, abst=ab, nonvote=nv, unanimous=unanimous,
+        country=country.split('|')[0] if country else '', countries=[c.strip() for c in country.split('|') if c.strip()] if country else [], about=subject_countries(topic, subjects, SUBJECT_NAMES), subjects=subjects[:12], yes=y, no=no, abst=ab, nonvote=nv, unanimous=unanimous,
         member_votes=member_votes, flags=flags, themes=themes, words=len(low.split()), text=text,
         url_en=url_en or f'https://undocs.org/en/S/RES/{n}({year})', draft=draft, meeting=meeting,
         cites=sorted(cites.get(n, [])), cited_by=sorted(cited_by.get(n, []))))

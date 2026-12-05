@@ -20,10 +20,10 @@ def write(name, header, rows):
 
 yn = lambda b: '' if b is None else ('yes' if b else 'no')
 n1 = write('resolutions.csv',
-    ['resolution', 'symbol', 'date', 'year', 'era', 'subject', 'region', 'countries', 'votes_yes', 'votes_no', 'abstentions', 'not_voting', 'unanimous',
+    ['resolution', 'symbol', 'date', 'year', 'era', 'subject', 'region', 'countries', 'countries_named_in_text', 'votes_yes', 'votes_no', 'abstentions', 'not_voting', 'unanimous',
      'acting_under_chapter_vii', 'threat_to_the_peace', 'breach_of_the_peace', 'act_of_aggression', 'word_aggression', 'word_decides', 'all_necessary_means',
      'themes', 'words', 'cites', 'cited_by', 'official_document', 'page'],
-    [[r['n'], r['sym'], r['date'], r['year'], ERAS[r['era']]['name'], r['topic'], r['region'], '; '.join(r['countries']), r['yes'], r['no'], r['abst'], r['nonvote'], yn(r['unanimous']),
+    [[r['n'], r['sym'], r['date'], r['year'], ERAS[r['era']]['name'], r['topic'], r['region'], '; '.join(r['about']), '; '.join(r['countries']), r['yes'], r['no'], r['abst'], r['nonvote'], yn(r['unanimous']),
       yn(r['flags']['ch7']), yn(r['flags']['threat']), yn(r['flags']['breach']), yn(r['flags']['act_aggression']), yn(r['flags']['aggression']), yn(r['flags']['decides']), yn(r['flags']['all_necessary']),
       '; '.join(THEMES[t] for t in r['themes']), r['words'], ' '.join(map(str, r['cites'])), len(r['cited_by']), r['url_en'], f'{SITE}/resolutions/{r["n"]}/'] for r in R])
 
