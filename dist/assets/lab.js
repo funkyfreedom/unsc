@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const BLUE = '#2c78d4', GREY = '#c4c3b6', GRID = '#e9e8e3', MUTED = '#6b6a64', TEXT = '#1d1d1b';
 
+let LAST = null;
 function chart(q, counts, found) {
   const left = 44, right = 740, y0 = 70, h = 230, base = y0 + h;
   const band = (right - left) / years.length;
@@ -24,7 +25,8 @@ function chart(q, counts, found) {
   });
   if (peak.s > 0) p += `<text x="${left + years.indexOf(peak.y) * band + band / 2}" y="${sy(peak.s) - 6}" font-size="11" font-weight="600" fill="${TEXT}" text-anchor="middle">${Math.round(peak.s)}% in ${peak.y}</text>`;
   for (let y = 1950; y <= years[years.length - 1]; y += 10) p += `<text x="${left + years.indexOf(y) * band + band / 2}" y="${base + 18}" font-size="11" fill="${MUTED}" text-anchor="middle">${y}</text>`;
-  return `<svg viewBox="0 0 760 330" role="img" aria-label="Share of resolutions per year using ${esc(q)}">${p}</svg><figcaption>Hover a bar for the count. Source: full text of all resolutions.</figcaption>`;
+  LAST = { q, share };
+  return `<svg viewBox="0 0 760 330" role="img" aria-label="Share of resolutions per year using ${esc(q)}">${p}</svg><figcaption>Hover a bar for the count. Source: full text of all resolutions. <button type="button" class="linkbtn" id="lcsv">Download these counts (CSV)</button></figcaption>`;
 }
 
 async function run(raw) {
@@ -38,6 +40,12 @@ async function run(raw) {
   const counts = search.filters?.year || {};
   $('lchart').tabIndex = 0;
   $('lchart').innerHTML = chart(q.replace(/"/g, ''), counts, search.results.length);
+  $('lcsv').addEventListener('click', () => {
+    const text = [['year', 'resolutions_using_the_term', 'resolutions_adopted', 'share_percent'], ...LAST.share.map((d) => [d.y, d.n, totals[d.y], d.s.toFixed(1)])].map((r) => r.join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    a.download = `security-council-record-${LAST.q.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  });
   const first = await Promise.all(search.results.slice(0, 12).map((r) => r.data()));
   $('llist').innerHTML = search.results.length
     ? `<h2>Most relevant matches</h2><ul class="plain">${first.map((d) => `<li><a href="${esc(d.url)}">${esc(d.meta?.title)}</a> <span class="muted">${esc(d.meta?.topic || '')}</span></li>`).join('')}</ul><p><a href="/search/?q=${encodeURIComponent(term)}">See all ${search.results.length.toLocaleString('en-US')} in Super search</a></p>`

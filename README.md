@@ -17,6 +17,8 @@ This repository holds the code that builds the site, the open data tables behind
 
 Each finding has its own page on the site with the charts and the resolutions behind it.
 
+The site also has tools to work with the record: a [claim checker](https://securitycouncilrecord.org/check/), a [comparison of any two resolutions](https://securitycouncilrecord.org/compare/), [abstention tables](https://securitycouncilrecord.org/votes/abstentions/), a [page for every year](https://securitycouncilrecord.org/years/), a record for each member, and a [research guide](https://securitycouncilrecord.org/research/) that tests published reports against the data.
+
 ## The data
 
 The [`data/`](data/) folder has six CSV files, also downloadable from the site's [About page](https://securitycouncilrecord.org/about/#download-the-data):
@@ -54,7 +56,7 @@ The site lands in `dist/`. Serve it with any static host, or locally with `pytho
 
 The live site runs on Cloudflare Workers and publishes itself: every push to `main` starts a Cloudflare build that runs `npx wrangler deploy` and serves the committed `dist/` folder. So rebuild, commit `dist/`, push, and securitycouncilrecord.org updates. This repository is the single source of what is live.
 
-`npm run verify` should report 52 checks passed and 0 failed. It also lists one known gap in a source: the Sciences Po vote file has no row for resolution 2760 (2024, adopted unanimously), so the site shows 2024 as 65% unanimous where the full year is 67%. Security Council Report gives 65.2%.
+`npm run verify` should report 52 checks passed and 0 failed. It also lists one known gap in a source: the Sciences Po vote file has no row for resolution 2760 (2024, adopted by 14 votes with one abstention). The site takes that vote count from the UN's own data, so it shows 2024 as 65% unanimous, in line with the 65.2% given by Security Council Report. The check script recounts from the vote file alone, which gives 67%.
 
 ### How the code is laid out
 
@@ -63,6 +65,10 @@ The live site runs on Cloudflare Workers and publishes itself: every push to `ma
 - `src/build.py` and `src/lib.py`: write every page, chart and table into `dist/`
 - `src/search.js`: Super search, with filters for era, region, theme, Charter wording, vote and country, on top of [Pagefind](https://pagefind.app)
 - `src/lab.js`: the Language lab, which charts any word's share of resolutions year by year
+- `src/check.js`: the claim checker, which counts resolutions by region, country, theme, wording, vote and period against a chosen total
+- `src/compare.js`: compares the text of two resolutions paragraph by paragraph
+- `src/links.js`: copy-link, cite and CSV download buttons on pages, charts and tables
+- `src/shots.py`: retakes the small screenshots on the research guide (kept in `src/shots/`)
 - `src/export.py`: writes the CSV files to `data/` and `dist/data/`
 - `src/share.py` and `src/icons.py`: the social share image, favicons and logo
 - `src/verify.py`: the independent check

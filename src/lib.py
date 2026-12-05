@@ -148,6 +148,34 @@ body{overflow-x:clip}
 .frows{border-top:2px solid var(--text)}.frows a{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;padding:18px 0;border-bottom:1px solid var(--rule);color:var(--text)}.frows a:hover{background:var(--band)}.frows .no{font-weight:800;font-size:15px;color:var(--red-ink)}.frows .no.o{color:var(--red-ink)}.frows b{display:block;font-size:19px;font-weight:700;margin-bottom:3px}.frows span span{color:#4a4944;font-size:15.5px;line-height:1.5}
 .callout{background:#fcebe3;color:#97391a;border-radius:8px;padding:14px 16px;font-size:15px;font-weight:600;margin-top:16px}.callout a{color:#97391a;border-color:#e8b39e}
 @media (max-width:760px){.stats{grid-template-columns:1fr 1fr;gap:18px}.hero h1{font-size:36px}.split{grid-template-columns:1fr;gap:20px}.stats b{font-size:30px}}
+.linkbtn{font:inherit;font-size:13px;font-weight:600;color:var(--blue-ink);background:none;border:0;border-bottom:1px solid #c9dcf3;border-radius:0;padding:0;margin-left:10px;cursor:pointer}
+.linkbtn:hover{border-bottom-color:var(--blue)}
+.tbar{margin:-8px 0 18px}.tbar .linkbtn{margin-left:0}
+.copylink+.copylink{margin-left:8px}
+.cform{display:grid;grid-template-columns:2fr 1fr;gap:18px 28px;margin:22px 0;padding:20px;background:var(--band);border-left:3px solid var(--blue)}
+.cform fieldset{border:0;padding:0;margin:0;display:grid;gap:10px;align-content:start}
+.cform fieldset:first-of-type{grid-template-columns:1fr 1fr}
+.cform fieldset:nth-of-type(3),.cform>p{grid-column:1/-1}
+.cform legend{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;padding:0}
+.cform label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.cform select,.cform input:not([type=radio]){font:inherit;font-size:16px;font-weight:400;padding:9px 10px;border:1px solid #cfcec7;border-radius:6px;background:#fff;width:100%;min-width:0}
+.rad{display:flex!important;align-items:center;gap:8px;font-weight:400!important;font-size:15px!important}
+.cform>p{margin:0}
+.cres{border-top:2px solid var(--text);margin-top:26px;padding-top:14px}
+.cbig{font-size:22px;margin:0}.cbig b{font-size:54px;font-weight:800;letter-spacing:-.03em;line-height:1}.cbig span{display:inline-block;margin-left:12px;font-size:30px;font-weight:800;color:var(--blue-ink)}
+.csent{font-size:18px;margin:10px 0 12px}
+.cbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 6px}.cbar .copylink{margin:0}
+.xgrid{margin-top:18px;border-top:1px solid var(--rule)}
+.xrow{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px;padding:12px 0 12px 12px;border-bottom:1px solid var(--rule);border-left:4px solid transparent;font-family:'Iowan Old Style','Charter','Georgia',serif;font-size:16px;line-height:1.55}
+.xrow>div{min-width:0;overflow-wrap:anywhere}
+.xhead{font-family:inherit;font-size:15px;position:sticky;top:0;background:#fff;z-index:1;border-bottom:2px solid var(--text)}
+.xtag{grid-column:1/-1;font-family:Inter,system-ui,sans-serif;font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.x-changed{border-left-color:var(--blue)}.x-removed{border-left-color:var(--red)}.x-added{border-left-color:#2e8b57}
+.x-removed .xtag{color:var(--red-ink)}.x-added .xtag{color:#1f6b41}.x-changed .xtag{color:var(--blue-ink)}
+.xrow del{background:#fde3e1;color:#8a1c14;text-decoration:line-through;text-decoration-color:#c9655d;border-radius:2px;padding:0 1px}
+.xrow ins{background:#dff3e6;color:#17573a;text-decoration:none;border-radius:2px;padding:0 1px}
+.hide-same .x-same{display:none}
+@media (max-width:760px){.cform{grid-template-columns:1fr;padding:16px}.cform fieldset:first-of-type{grid-template-columns:1fr}.cbig b{font-size:42px}.xrow{grid-template-columns:1fr;padding-left:10px}.xrow>div:empty{display:none}.xhead{position:static}}
 .kr{border-top:2px solid var(--text);margin-top:44px;padding-top:18px}
 .kr h2{margin:2px 0 8px;font-size:24px;line-height:1.25}
 .kr-v{display:inline-block;margin:0 0 6px;padding:3px 10px;border-radius:999px;font-size:13.5px;font-weight:600;border:1px solid var(--rule);background:var(--band)}
@@ -173,7 +201,7 @@ NAV = [('/eras/', 'Eras'), ('/themes/', 'Themes'), ('/votes/', 'Members and vote
 import hashlib as _h, os as _os
 def _asset_version():
     here = _os.path.dirname(_os.path.abspath(__file__))
-    blob = CSS.encode() + b''.join(open(_os.path.join(here, f), 'rb').read() for f in ('links.js', 'search.js', 'lab.js'))
+    blob = CSS.encode() + b''.join(open(_os.path.join(here, f), 'rb').read() for f in ('links.js', 'search.js', 'lab.js', 'check.js', 'compare.js'))
     return _h.sha1(blob).hexdigest()[:10]
 ASSET_V = _asset_version()
 

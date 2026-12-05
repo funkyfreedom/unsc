@@ -35,3 +35,44 @@ if (location.pathname !== '/') document.querySelectorAll('main h2[id], main h3[i
   });
   el.append(a);
 });
+
+// Cite and export. Every page gets a "Cite this page" button, every chart a link and a citation, every table a CSV download.
+const today = () => new Date().toISOString().slice(0, 10);
+const citation = (title, url) => `Security Council Record, "${title}". securitycouncilrecord.org, Daniel D'Esposito, 2026. ${url} (accessed ${today()}).`;
+async function copyText(text, msg) {
+  try { await navigator.clipboard.writeText(text); say(msg); }
+  catch { window.prompt('Copy this:', text); }
+}
+const pageCopy = document.querySelector('main .copylink');
+if (pageCopy && h1) {
+  const c = document.createElement('button');
+  c.type = 'button'; c.className = 'copylink'; c.textContent = 'Cite this page';
+  c.setAttribute('aria-label', 'Copy a citation for this page');
+  c.addEventListener('click', () => copyText(citation(h1.childNodes[0].textContent.trim(), base()), 'Citation copied'));
+  pageCopy.insertAdjacentElement('afterend', c);
+}
+document.querySelectorAll('main figure[id]').forEach((f) => {
+  const cap = f.querySelector('figcaption');
+  const title = f.querySelector('.ctitle')?.textContent;
+  if (!cap || !title) return;
+  const url = () => location.origin + location.pathname + '#' + f.id;
+  for (const [label, fn] of [['Copy link', () => copyText(url(), 'Link copied')], ['Cite this chart', () => copyText(citation(title, url()), 'Citation copied')]]) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'linkbtn'; b.textContent = label; b.addEventListener('click', fn);
+    cap.append(' ', b);
+  }
+});
+document.querySelectorAll('main .tw > table').forEach((t) => {
+  if (t.rows.length < 3) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'linkbtn'; b.textContent = 'Download this table (CSV)';
+  b.addEventListener('click', () => {
+    const text = [...t.rows].map((r) => [...r.cells].map((c) => `"${c.innerText.replace(/\s+/g, ' ').trim().replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
+    a.download = (location.pathname.replace(/^\/|\/$/g, '').replace(/\//g, '-') || 'home') + '-table.csv'; a.click(); URL.revokeObjectURL(a.href);
+  });
+  const p = document.createElement('p');
+  p.className = 'tbar'; p.append(b);
+  t.parentElement.insertAdjacentElement('afterend', p);
+});

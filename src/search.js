@@ -56,6 +56,21 @@ async function showMore() {
   $('more').hidden = shown >= results.length;
 }
 
+// Export the current results. Each result's details load on demand, so large sets take a few seconds.
+async function exportCsv(btn) {
+  const rows = [['title', 'subject', 'page']];
+  for (let i = 0; i < results.length; i += 60) {
+    btn.textContent = `Preparing ${Math.min(i + 60, results.length).toLocaleString('en-US')} of ${results.length.toLocaleString('en-US')}…`;
+    const data = await Promise.all(results.slice(i, i + 60).map((r) => r.data()));
+    for (const d of data) rows.push([d.meta?.title || '', d.meta?.topic || '', location.origin + d.url]);
+  }
+  const text = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'security-council-record-search.csv'; a.click(); URL.revokeObjectURL(a.href);
+  btn.textContent = 'Download these results (CSV)';
+}
+
 async function run() {
   syncUrl();
   const f = filterObj();
@@ -71,6 +86,12 @@ async function run() {
   results = search.results; shown = 0;
   $('results').innerHTML = '';
   $('count').textContent = `${results.length.toLocaleString('en-US')} ${results.length === 1 ? 'result' : 'results'}`;
+  if (results.length) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'linkbtn'; b.textContent = 'Download these results (CSV)';
+    b.addEventListener('click', () => exportCsv(b));
+    $('count').append(' ', b);
+  }
   renderFacets(search.filters);
   await showMore();
 }
